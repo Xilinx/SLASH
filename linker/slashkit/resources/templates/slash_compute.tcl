@@ -834,18 +834,9 @@ set_property -dict [list CONFIG.NUM_SI {1} CONFIG.NUM_MI {1} CONFIG.NUM_CLKS {2}
 connect_bd_net [get_bd_ports user_clk] [get_bd_pins {{ r.name }}/aclk]
 connect_bd_net [get_bd_ports static_region_clk] [get_bd_pins {{ r.name }}/aclk1]
 connect_bd_net [get_bd_pins hbm_reset_user/interconnect_aresetn] [get_bd_pins {{ r.name }}/aresetn]
-{% if r.merged %}
-# Register the narrow HBM boundary in its own clock domain. Do not pin ID or
-# USER widths: let propagation preserve the endpoint's AXI sidebands.
-set {{ r.name }}_out [create_bd_cell -type ip -vlnv xilinx.com:ip:axi_register_slice:2.1 {{ r.name }}_out]
-set_property -dict [list CONFIG.DATA_WIDTH {256} CONFIG.ADDR_WIDTH {64} CONFIG.PROTOCOL {AXI4} CONFIG.REG_AR {1} CONFIG.REG_AW {1} CONFIG.REG_W {1} CONFIG.REG_R {1} CONFIG.REG_B {1}] ${{ r.name }}_out
-connect_bd_net [get_bd_ports static_region_clk] [get_bd_pins {{ r.name }}_out/aclk]
-connect_bd_net [get_bd_pins hbm_reset_static/interconnect_aresetn] [get_bd_pins {{ r.name }}_out/aresetn]
-connect_bd_intf_net [get_bd_intf_pins {{ r.name }}/M00_AXI] [get_bd_intf_pins {{ r.name }}_out/S_AXI]
-{% endif %}
 {% if not r.merged %}
 set {{ r.name }}_wide [create_bd_cell -type ip -vlnv xilinx.com:ip:axi_register_slice:2.1 {{ r.name }}_wide]
-set_property -dict [list CONFIG.DATA_WIDTH {{ '{' ~ r.width ~ '}' }} CONFIG.ADDR_WIDTH {64} CONFIG.PROTOCOL {AXI4} CONFIG.NUM_READ_OUTSTANDING {16} CONFIG.NUM_WRITE_OUTSTANDING {16} CONFIG.SUPPORTS_NARROW_BURST {1} CONFIG.REG_AR {1} CONFIG.REG_AW {1} CONFIG.REG_W {1} CONFIG.REG_R {1} CONFIG.REG_B {1}] ${{ r.name }}_wide
+set_property -dict [list CONFIG.DATA_WIDTH {{ '{' ~ r.width ~ '}' }} CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH [get_bd_intf_ports {{ r.dst_port }}]] CONFIG.PROTOCOL {AXI4} CONFIG.NUM_READ_OUTSTANDING {16} CONFIG.NUM_WRITE_OUTSTANDING {16} CONFIG.SUPPORTS_NARROW_BURST {1} CONFIG.REG_AR {1} CONFIG.REG_AW {1} CONFIG.REG_W {1} CONFIG.REG_R {1} CONFIG.REG_B {1}] ${{ r.name }}_wide
 connect_bd_net [get_bd_ports static_region_clk] [get_bd_pins {{ r.name }}_wide/aclk]
 connect_bd_net [get_bd_pins hbm_reset_static/interconnect_aresetn] [get_bd_pins {{ r.name }}_wide/aresetn]
 connect_bd_intf_net [get_bd_intf_pins {{ r.name }}/M00_AXI] [get_bd_intf_pins {{ r.name }}_wide/S_AXI]
@@ -857,6 +848,13 @@ connect_bd_net [get_bd_pins hbm_reset_static/interconnect_aresetn] [get_bd_pins 
 connect_bd_intf_net [get_bd_intf_pins {{ r.name }}_wide/M_AXI] [get_bd_intf_pins {{ r.dwidth_name }}/S00_AXI]
 {% endif %}
 {% endif %}
+# RM side of the HBM strip boundary: every signal of the 256-bit port starts or
+# ends on a flop of its own here (see hbm_strip_bnd).
+set {{ r.name }}_bnd [create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 {{ r.name }}_bnd]
+set_property CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH [get_bd_intf_ports {{ r.dst_port }}]] ${{ r.name }}_bnd
+connect_bd_net [get_bd_ports static_region_clk] [get_bd_pins {{ r.name }}_bnd/aclk]
+connect_bd_net [get_bd_pins hbm_reset_static/interconnect_aresetn] [get_bd_pins {{ r.name }}_bnd/aresetn]
+connect_bd_intf_net [get_bd_intf_pins {{ r.bnd_in }}] [get_bd_intf_pins {{ r.name }}_bnd/s_axi]
 {% endfor %}
 {% for w in hbm_root_in|default([]) %}
 connect_bd_intf_net [get_bd_intf_pins {{ w.src_pin }}] [get_bd_intf_pins {{ w.dst_pin }}]
@@ -1092,22 +1090,17 @@ proc slash_check_hbm_cdc {cell width target_width} {
 {% endif %}
 {% for r in hbm_root_create|default([]) %}
 slash_check_hbm_cdc {{ r.name }} {{ r.width }} {{ 256 if r.merged else r.width }}
-{% if r.merged %}
-foreach endpoint { {{ r.name }}_out/S_AXI {{ r.name }}_out/M_AXI } {
+foreach endpoint { {{ r.name }}_bnd/s_axi {{ r.name }}_bnd/m_axi } {
     if {[get_property CONFIG.DATA_WIDTH [get_bd_intf_pins $endpoint]] != 256 ||
         [get_property CONFIG.FREQ_HZ [get_bd_intf_pins $endpoint]] != [get_property CONFIG.FREQ_HZ [get_bd_ports static_region_clk]]} {
-        error "HBM{{ r.idx }}: output slice must be 256-bit in the static clock domain"
+        error "HBM{{ r.idx }}: boundary IP must be 256-bit in the static clock domain"
     }
 }
-foreach channel {AR AW W R B} {
-    if {[get_property CONFIG.REG_$channel [get_bd_cells {{ r.name }}_out]] != 1} {
-        error "HBM{{ r.idx }}: output slice $channel must be fully registered"
-    }
+if {[get_bd_nets -of_objects [get_bd_pins {{ r.name }}_bnd/aclk]] ne [get_bd_nets -of_objects [get_bd_ports static_region_clk]] ||
+    [get_bd_nets -of_objects [get_bd_pins {{ r.name }}_bnd/aresetn]] ne [get_bd_nets -of_objects [get_bd_pins hbm_reset_static/interconnect_aresetn]]} {
+    error "HBM{{ r.idx }}: boundary IP clock/reset wiring changed"
 }
-if {[get_bd_nets -of_objects [get_bd_pins {{ r.name }}_out/aclk]] ne [get_bd_nets -of_objects [get_bd_ports static_region_clk]] ||
-    [get_bd_nets -of_objects [get_bd_pins {{ r.name }}_out/aresetn]] ne [get_bd_nets -of_objects [get_bd_pins hbm_reset_static/interconnect_aresetn]]} {
-    error "HBM{{ r.idx }}: output slice clock/reset wiring changed"
-}
+{% if r.merged %}
 if {[get_property CONFIG.DATA_WIDTH [get_bd_intf_pins {{ r.name }}/S00_AXI]] != {{ r.width }} ||
     [get_property CONFIG.DATA_WIDTH [get_bd_intf_pins {{ r.name }}/M00_AXI]] != 256 ||
     [get_property CONFIG.FREQ_HZ [get_bd_intf_pins {{ r.name }}/S00_AXI]] != [get_property CONFIG.FREQ_HZ [get_bd_ports user_clk]] ||

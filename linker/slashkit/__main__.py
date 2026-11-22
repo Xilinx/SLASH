@@ -38,7 +38,10 @@ from slashkit.emit.sim.project_gen import create_sim_project, build_sim_project
 from slashkit.emit.emu.project_gen import build_emu_project, package_emu_artifacts
 
 from slashkit.emit.metadata.prog_image import build_vbin
-from slashkit.emit.metadata.timing_freq import apply_timing_frequency_cap
+from slashkit.emit.metadata.timing_freq import (
+    apply_boundary_clock_cap,
+    apply_timing_frequency_cap,
+)
 from slashkit.core.command_config import (
     LinkerConfiguration,
     Platform,
@@ -156,11 +159,22 @@ def link(config: LinkerConfiguration) -> None:
             config.build_dir / "slash_rm" /
             f"report_timing_{config.project_name}.txt"
         )
+        clock_slack = (
+            config.build_dir / "slash_rm" /
+            f"clock_slack_{config.project_name}.txt"
+        )
         apply_timing_frequency_cap(
             project_name=config.project_name,
             system_map_path=config.build_dir / "system_map.xml",
             timing_report=timing_report,
+            clock_slack_path=clock_slack,
         )
+        # Compute shell: static_region_clk is the scalable HBM boundary clock.
+        if config.shell_type == ShellType.COMPUTE:
+            apply_boundary_clock_cap(
+                system_map_path=config.build_dir / "system_map.xml",
+                clock_slack_path=clock_slack,
+            )
         generate_util_report(config)
         build_vbin(config)
 

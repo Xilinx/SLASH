@@ -30,7 +30,7 @@ import importlib.resources as resources
 from typing import List, Optional, Dict
 from contextlib import ExitStack
 
-from slashkit.core.floorplan import floorplan_xdc
+from slashkit.core.floorplan import floorplan_xdc, hbm_slr_xdc
 from slashkit.emit.metadata.report_util import convert_report_utilization_to_xml
 from slashkit.emit.render import export_package
 from slashkit.emit.hw import noc_shutdown
@@ -520,21 +520,36 @@ def _generate_user_clock_xdc(
     return xdc_path
 
 
+def _hbm_instances(config: LinkerConfiguration) -> list[str]:
+    return sorted(
+        inst.name for inst in config.kernel_instances
+        if any(str(t.get("domain", "")).upper() == "HBM"
+               for t in (inst.params.get("mem_sp", {}) or {}).values())
+    )
+
+
 def _generate_floorplan_xdc(config: LinkerConfiguration) -> Optional[Path]:
     # [floorplan] pins become one child pblock of pblock_slash per used SLR,
-    # holding the pinned kernel cells. None when nothing is pinned.
+    # holding the pinned kernel cells. In the compute shell the HBM-facing
+    # logic is also kept in SLR2. None when there is nothing to constrain.
     slr_by_inst = {
         inst.name: inst.params["slr"]
         for inst in config.kernel_instances
         if "slr" in inst.params
     }
-    if not slr_by_inst:
+    hbm_insts = (_hbm_instances(config)
+                 if config.shell_type == ShellType.COMPUTE else [])
+    if not slr_by_inst and not hbm_insts:
         return None
+    text = ""
+    if slr_by_inst:
+        text += floorplan_xdc(config.shell_type.value, slr_by_inst)
+    if hbm_insts:
+        text += hbm_slr_xdc(hbm_insts, pinned=slr_by_inst)
     xdc_path = config.build_dir / "floorplan.xdc"
-    xdc_path.write_text(
-        floorplan_xdc(config.shell_type.value, slr_by_inst), encoding="utf-8")
-    logger.info("Wrote floorplan constraints for %d instance(s) to %s",
-                len(slr_by_inst), xdc_path)
+    xdc_path.write_text(text, encoding="utf-8")
+    logger.info("Wrote floorplan constraints (%d pinned, %d HBM instance(s)) to %s",
+                len(slr_by_inst), len(hbm_insts), xdc_path)
     return xdc_path
 
 

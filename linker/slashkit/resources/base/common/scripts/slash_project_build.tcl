@@ -171,7 +171,9 @@ foreach p [get_bd_intf_ports] {
 # connected downstream, so the retarget has to happen first.
 #
 # Only user_clk moves. The AXI interfaces crossing the partition boundary run on
-# static_region_clk at 400 MHz and are locked above; they are untouched by this.
+# static_region_clk and are locked above; they are untouched by this. In the compute shell
+# static_region_clk is the scalable HBM boundary clock: the RM is timed at the shell's nominal
+# boundary frequency and the linker records what it achieved (BoundaryClockFrequency).
 if {$user_clock_hz ne ""} {
     set user_clk_port [get_bd_ports -quiet user_clk]
     if {$user_clk_port eq ""} {
@@ -207,7 +209,8 @@ if {$user_clock_xdc ne ""} {
 }
 
 # Apply the [floorplan] pblocks: child pblocks of pblock_slash, which the static
-# checkpoint brings in, holding the kernels pinned to each SLR. Implementation
+# checkpoint brings in, holding the kernels pinned to each SLR; in the compute
+# shell also the USER_SLR_ASSIGNMENT that keeps the HBM-facing logic in SLR2. Implementation
 # only, and unscoped because it names pblock_slash and full top_i/slash/... paths.
 # LATE, because the checkpoint's own constraints create pblock_slash and then add
 # all of top_i/slash to it, which would pull pinned kernels back to the parent.
@@ -231,6 +234,26 @@ wait_on_run impl_1
 open_run impl_1
 
 report_timing_summary -delay_type min_max -check_timing_verbose -max_paths 1 -input_pins -routable_nets -file $timing_report_file
+
+# Worst setup slack of each clock that enters the RM, for the linker's per-clock frequency cap:
+# "<role> <clock> <period_ns> <wns_ns>" per line. user is the user clock (the user_clk override);
+# boundary is static_region_clk, which in the compute shell is the scalable HBM boundary clock and
+# stays constrained at the shell's nominal period. A clock with no timed paths is left out.
+set clock_slack_file [file join $rm_work_dir "clock_slack_${proj_name}.txt"]
+set clock_slack_fh [open $clock_slack_file w]
+foreach {role pin} {user top_i/slash/user_clk boundary top_i/slash/static_region_clk} {
+    if {$role eq "user" && [get_clocks -quiet user_clk] ne ""} {
+        set clks [get_clocks user_clk]
+    } else {
+        set clks [get_clocks -quiet -of_objects [get_nets -quiet -of_objects [get_pins -quiet $pin]]]
+    }
+    foreach clk $clks {
+        set path [get_timing_paths -quiet -setup -max_paths 1 -nworst 1 -group $clk]
+        if {$path eq ""} { continue }
+        puts $clock_slack_fh "$role $clk [get_property PERIOD $clk] [get_property SLACK $path]"
+    }
+}
+close $clock_slack_fh
 
 set partial_pdi [file join $artifact_out_dir "top_i_slash_slash_${proj_name}_inst_0_partial.pdi"]
 write_device_image -cell top_i/slash -force $partial_pdi

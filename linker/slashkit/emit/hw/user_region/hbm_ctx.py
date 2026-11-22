@@ -49,10 +49,11 @@ def build_hbm_smartconnect_context(
 ) -> dict:
     """Plan a wide asynchronous CDC followed by static-clock width conversion.
 
-    Single full-width sources use one SmartConnect for CDC and conversion,
-    followed by a 256-bit register slice in the static clock domain.
+    Single full-width sources use one SmartConnect for CDC and conversion.
     Arbitration/upsizing paths retain an explicit wide boundary so upstream
-    SmartConnect propagation cannot narrow the shared CDC input.
+    SmartConnect propagation cannot narrow the shared CDC input. Every port
+    then ends in hbm_strip_bnd, the RM side of the strip boundary, on the
+    boundary clock.
     """
     if not 2 <= max_si <= 16:
         raise ValueError("HBM max_si must be between 2 and 16")
@@ -115,9 +116,12 @@ def build_hbm_smartconnect_context(
             level += 1
         inputs.append(
             {"src_pin": current[0]["src"], "dst_pin": f"{name}/S00_AXI"})
+        # Every root ends in the RM side of the strip boundary (hbm_strip_bnd), on the boundary
+        # clock; the port is driven from it and nothing else.
+        roots[-1]["bnd_in"] = (f"{name}/M00_AXI" if merged else
+                               f"{name}_dwidth/M00_AXI" if width != 256 else f"{name}_wide/M_AXI")
         outputs.append({
-            "src_pin": (f"{name}_out/M_AXI" if merged else
-                        f"{name}_dwidth/M00_AXI" if width != 256 else f"{name}_wide/M_AXI"),
+            "src_pin": f"{name}_bnd/m_axi",
             "dst_port": dst.rtl_name or dst.name,
         })
     return {
