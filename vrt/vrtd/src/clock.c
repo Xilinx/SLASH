@@ -1303,7 +1303,11 @@ int clock_driver_get_service_region_rate_hz(struct clock_driver *clk, uint32_t *
  *                       actual achieved frequency in Hz.
  * @return 0 on success, -1 on error (logged).
  */
-int clock_driver_set_service_region_rate_hz(struct clock_driver *clk, uint32_t *rate_hz_inout)
+int clock_driver_set_service_region_rate_hz(
+    struct clock_driver *clk,
+    uint32_t *rate_hz_inout,
+    bool no_exceed
+)
 {
     if (clock_driver_check_wizard_bounds(clk, CLOCK_DRIVER_SERVICE_REGION_WIZARD_OFFSET) != 0) {
         LOG(LOG_ERR, "clock_driver: service region wizard bounds check failed: %m");
@@ -1314,7 +1318,7 @@ int clock_driver_set_service_region_rate_hz(struct clock_driver *clk, uint32_t *
         CLOCK_DRIVER_SERVICE_REGION_WIZARD_OFFSET,
         CLOCK_DRIVER_WIZARD_CLKOUT_ID,
         rate_hz_inout,
-        false
+        no_exceed
     );
     if (ret != 0) {
         LOG(

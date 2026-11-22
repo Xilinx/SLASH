@@ -161,14 +161,22 @@ int clock_driver_get_service_region_rate_hz(struct clock_driver *clk, uint32_t *
  *
  * The driver finds the closest achievable frequency by searching MMCM
  * divider space.  On return, @p rate_hz_inout is updated to the actual
- * frequency achieved (which may differ slightly from the request).
+ * frequency achieved (which may differ slightly from the request). When
+ * @p no_exceed is true, only rates less than or equal to the request are
+ * considered (the compute shell's HBM boundary clock must not run faster
+ * than the frequency its user region was timed for).
  *
  * @param clk              The clock driver instance.
  * @param[in,out] rate_hz_inout On entry, the desired frequency in Hz.
  *                              On exit, the actual frequency achieved.
+ * @param no_exceed        If true, never select a rate above the request.
  * @return 0 on success, -1 on error.
  */
-int clock_driver_set_service_region_rate_hz(struct clock_driver *clk, uint32_t *rate_hz_inout);
+int clock_driver_set_service_region_rate_hz(
+    struct clock_driver *clk,
+    uint32_t *rate_hz_inout,
+    bool no_exceed
+);
 
 /**
  * @brief Read the current user-region clock frequency.

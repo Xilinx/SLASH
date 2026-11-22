@@ -135,6 +135,7 @@
 #include "design_writer.h"
 #include "flash.h"
 #include "flash_worker.h"
+#include "hbm_strip.h"
 #include "hotplug.h"
 #include "reset.h"
 #include "serve.h"
@@ -1473,6 +1474,13 @@ static int client_finalize_pending_design_write(struct client *client)
         if (design_write_ret == VRTD_RET_OK) {
             LOG(LOG_INFO, "Design write completed successfully for uid=%u conn_id=%llu",
                 (unsigned int)client->uid, (unsigned long long)client->conn_id);
+            /* The new user region is in place: reconnect it to the HBM NMUs. After a failed or
+             * partial load the strip stays forced, keeping whatever was loaded off the NMUs. */
+            if (client->pending_design_write_strip_release && d->clock_driver != NULL &&
+                hbm_strip_release(d->clock_driver->bar) != 0) {
+                LOG(LOG_ERR, "Design write: failed to release the HBM strip: %m");
+                design_write_ret = VRTD_RET_INTERNAL_ERROR;
+            }
         } else {
             LOG(LOG_ERR, "Design write transferred but PF2 refresh failed (ret=%u) for "
                 "uid=%u conn_id=%llu", (unsigned int)design_write_ret,
@@ -1504,6 +1512,7 @@ static int client_finalize_pending_design_write(struct client *client)
      */
     client->pending_design_write = false;
     client->pending_design_write_device = NULL;
+    client->pending_design_write_strip_release = false;
     client->have_request = false;
     client->have_response = true;
     client->have_new_response = true;
@@ -1870,12 +1879,29 @@ static uint16_t client_handle_request_design_write(
     }
 
     /*
+     * Isolate the user region from the HBM NMUs before it is replaced (compute shell; a no-op
+     * without a strip). If the NMUs do not drain, the load still goes ahead: the strip stays
+     * forced, so the new region stays disconnected until a later quiesce succeeds.
+     */
+    bool strip_release = true;
+    if (d->clock_driver != NULL &&
+        hbm_strip_quiesce(d->clock_driver->bar, HBM_STRIP_DRAIN_TIMEOUT_MS) != 0) {
+        LOG(LOG_ERR, "design_write: HBM strip quiesce failed for device %u: %m",
+            (unsigned int)req_body->dev_number);
+        strip_release = false;
+    }
+
+    /*
      * Submit the fd for asynchronous DMA.  design_writer_submit_fd_async()
      * takes ownership of the fd -- we must not close it on success.
      */
     int fd = client->in_fd;
     ret = design_writer_submit_fd_async(d->design_writer, fd);
     if (ret != 0) {
+        /* Nothing was loaded: the old region is intact and can be reconnected. */
+        if (strip_release && d->clock_driver != NULL) {
+            (void) hbm_strip_release(d->clock_driver->bar);
+        }
         if (design_writer_is_busy(d->design_writer)) {
             LOG(LOG_NOTICE, "design_write: writer busy for device %u", (unsigned int)req_body->dev_number);
             return VRTD_RET_BUSY;
@@ -1894,6 +1920,7 @@ static uint16_t client_handle_request_design_write(
      */
     client->pending_design_write = true;
     client->pending_design_write_device = d;
+    client->pending_design_write_strip_release = strip_release;
 
     LOG(LOG_INFO, "Design write submitted dev=%u uid=%u conn_id=%llu",
         (unsigned int)req_body->dev_number,
@@ -3204,6 +3231,27 @@ static uint16_t client_handle_request_buffer_close(
 
 /* ---- CLOCK_OP ----------------------------------------------------------- */
 
+/*
+ * Retuning a clock disturbs the HBM path: the boundary clock (the compute shell's service clock
+ * wizard) runs the HBM strip's boundary side, and the user clock runs the user region's clock
+ * crossings towards it. Keep the HBM NMUs isolated while the wizard relocks. No-op without a strip.
+ */
+static bool clock_op_strip_quiesce(struct device *d)
+{
+    if (hbm_strip_quiesce(d->clock_driver->bar, HBM_STRIP_DRAIN_TIMEOUT_MS) == 0) {
+        return true;
+    }
+    LOG(LOG_ERR, "clock_op: HBM strip quiesce failed: %m; the strip stays forced");
+    return false;
+}
+
+static void clock_op_strip_release(struct device *d, bool quiesced)
+{
+    if (quiesced && hbm_strip_release(d->clock_driver->bar) != 0) {
+        LOG(LOG_ERR, "clock_op: failed to release the HBM strip: %m");
+    }
+}
+
 /**
  * Handles VRTD_REQ_CLOCK_OP -- gets or sets a clock rate for a device region.
  *
@@ -3265,7 +3313,8 @@ static uint16_t client_handle_request_clock_op(
                     (unsigned int)req_body->dev_number);
                 return VRTD_RET_INTERNAL_ERROR;
             }
-        } else if (req_body->op == VRTD_CLOCK_OP_SET) {
+        } else if (req_body->op == VRTD_CLOCK_OP_SET
+                   || req_body->op == VRTD_CLOCK_OP_SET_ROUND_DOWN) {
             if (rate == 0) {
                 LOG(
                     LOG_WARNING,
@@ -3273,7 +3322,11 @@ static uint16_t client_handle_request_clock_op(
                 );
                 return VRTD_RET_INVALID_ARGUMENT;
             }
-            if (clock_driver_set_service_region_rate_hz(d->clock_driver, &rate) != 0) {
+            bool no_exceed = (req_body->op == VRTD_CLOCK_OP_SET_ROUND_DOWN);
+            bool strip_ok = clock_op_strip_quiesce(d);
+            int set_ret = clock_driver_set_service_region_rate_hz(d->clock_driver, &rate, no_exceed);
+            clock_op_strip_release(d, strip_ok);
+            if (set_ret != 0) {
                 LOG(
                     LOG_ERR,
                     "Failed to set service region frequency to %u Hz: %m",
@@ -3307,7 +3360,10 @@ static uint16_t client_handle_request_clock_op(
                 return VRTD_RET_INVALID_ARGUMENT;
             }
             bool no_exceed = (req_body->op == VRTD_CLOCK_OP_SET_ROUND_DOWN);
-            if (clock_driver_set_user_region_rate_hz(d->clock_driver, &rate, no_exceed) != 0) {
+            bool strip_ok = clock_op_strip_quiesce(d);
+            int set_ret = clock_driver_set_user_region_rate_hz(d->clock_driver, &rate, no_exceed);
+            clock_op_strip_release(d, strip_ok);
+            if (set_ret != 0) {
                 LOG(
                     LOG_ERR,
                     "Failed to set user region frequency to %u Hz: %m",

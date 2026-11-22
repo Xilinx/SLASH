@@ -102,6 +102,7 @@ class Device {
     std::vector<std::string> pdiPaths;                          ///< Paths to PDI files discovered in archive
     Vrtbin vrtbin;                                              ///< Vrtbin object for handling VRTBIN operations
     uint64_t clockFreq = 0;                                     ///< Clock frequency
+    uint64_t boundaryClockFreq = 0;  ///< HBM boundary clock (compute shell), 0 if not recorded
     ProgramType programType{};                                  ///< Type of programming
     std::map<std::string, Kernel> kernels;                      ///< Map of kernel names to Kernel objects
     Allocator* allocator = nullptr;                             ///< Allocator object

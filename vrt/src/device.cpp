@@ -284,6 +284,20 @@ Device::Device(const std::string& bdf, const std::string& vrtbinPath, bool progr
             utils::Logger::log(utils::LogLevel::INFO, __PRETTY_FUNCTION__,
                        "Programmed user clock to {} Hz (target {} Hz)", achieved, clockFreq);
         }
+        if (program && vrtdDevice.has_value() && boundaryClockFreq > 0) {
+            // Compute shell: the HBM boundary clock (service region wizard) runs the user
+            // region's side of the HBM ports. Program it to the frequency the user region was
+            // timed for, never above; below 400 MHz each HBM port gets less than 12.8 GB/s.
+            if (boundaryClockFreq > std::numeric_limits<uint32_t>::max()) {
+                throw std::runtime_error(
+                    "Boundary clock frequency exceeds vrtd clock API limits");
+            }
+            uint32_t achieved = vrtdDevice->setClockRate(
+                vrtd::ClockRegion::Service, static_cast<uint32_t>(boundaryClockFreq), true);
+            utils::Logger::log(utils::LogLevel::INFO, __PRETTY_FUNCTION__,
+                       "Programmed HBM boundary clock to {} Hz (target {} Hz)", achieved,
+                       boundaryClockFreq);
+        }
     } else if (platform == Platform::EMULATION) {
         std::string emulationExecPath = this->vrtbin.getEmulationExec();
         if (emulationExecPath.empty()) {
@@ -358,6 +372,7 @@ void Device::parseSystemMap() {
     XMLParser parser(systemMap);
     parser.parseXML();
     clockFreq = parser.getClockFrequency();
+    boundaryClockFreq = parser.getBoundaryClockFrequency();
     this->platform = parser.getPlatform();
     this->requiredShell = parser.getShellType();
     kernels = parser.getKernels();

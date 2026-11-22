@@ -78,6 +78,7 @@ bool parseBoolInt(const std::string& text, bool defaultValue = false) {
 XMLParser::XMLParser(const std::string& file_path) {
     this->filename = file_path;
     this->clockFrequency = 0;
+    this->boundaryClockFrequency = 0;
     this->platform = Platform::UNKNOWN;
     this->shellType = ShellType::SERVICE;
     this->document = xmlReadFile(this->filename.c_str(), NULL, 0);
@@ -166,6 +167,9 @@ void XMLParser::parseXML() {
             std::string clkFreq = getNodeContent(kernelNode);
             this->clockFrequency = parseU64(clkFreq);
         } else if (kernelNode->type == XML_ELEMENT_NODE &&
+                   xmlStrcmp(kernelNode->name, BAD_CAST "BoundaryClockFrequency") == 0) {
+            this->boundaryClockFrequency = parseU64(getNodeContent(kernelNode));
+        } else if (kernelNode->type == XML_ELEMENT_NODE &&
                    xmlStrcmp(kernelNode->name, BAD_CAST "Platform") == 0) {
             std::string platform_ = getNodeContent(kernelNode);
             this->platform = (platform_ == "Hardware")     ? Platform::HARDWARE
@@ -210,6 +214,8 @@ void XMLParser::parseXML() {
 std::map<std::string, Kernel> XMLParser::getKernels() { return kernels; }
 
 uint64_t XMLParser::getClockFrequency() { return this->clockFrequency; }
+
+uint64_t XMLParser::getBoundaryClockFrequency() { return this->boundaryClockFrequency; }
 
 Platform XMLParser::getPlatform() { return this->platform; }
 
