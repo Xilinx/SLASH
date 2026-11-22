@@ -629,12 +629,22 @@ update_compile_order -fileset sources_1
  ] [get_bd_pins /qdma_slave_bridge_noc/aclk0]
 
 
-  # Create instance: c_shift_ram_0, and set properties
-  set c_shift_ram_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:c_shift_ram:12.0 c_shift_ram_0 ]
-  set_property -dict [list \
-    CONFIG.Depth {1} \
-    CONFIG.Width {1} \
-  ] $c_shift_ram_0
+  # Create instance: rst_spine_sync, and set properties
+  # arstn comes from a flop in the static region. It is resynchronised here as an
+  # asynchronous reset: proc_sys_reset passes it through xpm_cdc_single, whose own
+  # constraint takes the crossing out of timing, and releases the spine on a
+  # user_clk edge. It used to be caught by a plain register, which put a
+  # static-to-RM path into user_clk timing. The RM build cannot time that path:
+  # user_clk is created on the RM's clock pin, so the launch clock's insertion
+  # delay in the static region counts as skew (about -7 ns on the compute shell),
+  # and the false failure capped the recorded user clock.
+  set rst_spine_sync [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_spine_sync ]
+  # arstn is active-low; the unused auxiliary reset is tied low (inactive).
+  set_property CONFIG.C_AUX_RESET_HIGH {1} $rst_spine_sync
+  set rst_spine_one [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconstant:1.0 rst_spine_one ]
+  set_property -dict [list CONFIG.CONST_WIDTH {1} CONFIG.CONST_VAL {1}] $rst_spine_one
+  set rst_spine_zero [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconstant:1.0 rst_spine_zero ]
+  set_property -dict [list CONFIG.CONST_WIDTH {1} CONFIG.CONST_VAL {0}] $rst_spine_zero
 
 
   # Create instance: ilreduced_logic_0, and set properties
@@ -646,14 +656,16 @@ update_compile_order -fileset sources_1
 
 
   connect_bd_net -net arstn_1  [get_bd_ports arstn] \
-  [get_bd_pins c_shift_ram_0/D]
+  [get_bd_pins rst_spine_sync/ext_reset_in]
+  connect_bd_net [get_bd_pins rst_spine_one/dout] [get_bd_pins rst_spine_sync/dcm_locked]
+  connect_bd_net [get_bd_pins rst_spine_zero/dout] [get_bd_pins rst_spine_sync/aux_reset_in] [get_bd_pins rst_spine_sync/mb_debug_sys_rst]
 
-  # The region's reset spine: arstn, registered here, then fanned out through
+  # The region's reset spine: arstn, resynchronised here, then fanned out through
   # ilreduced_logic_0 to the interconnect and to the kernel reset replicas. It
   # used to run through a util_ds_buf BUFG_FABRIC, a single fixed site the placer
   # can neither move toward the loads nor replicate; every load paid the round
   # trip to it, which made it the region's critical path (see slash_base.tcl).
-  connect_bd_net -net c_shift_ram_0_Q  [get_bd_pins c_shift_ram_0/Q] \
+  connect_bd_net -net rst_spine_sync_peripheral_aresetn  [get_bd_pins rst_spine_sync/peripheral_aresetn] \
   [get_bd_pins ilreduced_logic_0/Op1]
 
 
@@ -705,7 +717,7 @@ update_compile_order -fileset sources_1
   [get_bd_pins hbm_vnoc_07/aclk0] \
   [get_bd_pins qdma_slave_bridge_noc/aclk0] \
   [get_bd_pins axi_noc_0/aclk0] \
-  [get_bd_pins c_shift_ram_0/CLK]
+  [get_bd_pins rst_spine_sync/slowest_sync_clk]
 
 # === Instantiate kernel IPs ===
 {% for name, inst in instances.items() %}
@@ -724,18 +736,27 @@ connect_bd_net [get_bd_pins {{ c.src_pin }}] [get_bd_pins user_clk]
 {% endfor %}
 
 # === Connect kernel resets to ap_rst_n ===
-# Kernels take reset from 1-deep replicas of the spine: one per SLR that
-# [floorplan] pins kernels to, placed in that SLR's pblock so its fanout stays
-# in the SLR, and one for unpinned kernels. All kernels leave reset on the same
-# cycle, one after the interconnect.
+# Kernels take reset through two registers. First a 1-deep replica of the spine:
+# one per SLR that [floorplan] pins kernels to, placed in that SLR's pblock so
+# its fanout stays in the SLR, and one for unpinned kernels. Then a register of
+# each kernel's own (rst_leaf_<kernel>), which the placer puts next to that
+# kernel: a single register driving every kernel of a full region (960 loads for
+# 64 kernels) does not reach the far ones in a 200 MHz period. All kernels
+# leave reset on the same cycle, two after the interconnect.
 {% for name in reset_replicas %}
 set {{ name }} [ create_bd_cell -type ip -vlnv xilinx.com:ip:c_shift_ram:12.0 {{ name }} ]
 set_property -dict [list CONFIG.Depth {1} CONFIG.Width {1}] ${{ name }}
 connect_bd_net [get_bd_pins {{ name }}/CLK] [get_bd_pins user_clk]
 connect_bd_net [get_bd_pins {{ name }}/D] [get_bd_pins ilreduced_logic_0/Res]
 {% endfor %}
+{% for l in reset_leaves|default([]) %}
+set {{ l.name }} [ create_bd_cell -type ip -vlnv xilinx.com:ip:c_shift_ram:12.0 {{ l.name }} ]
+set_property -dict [list CONFIG.Depth {1} CONFIG.Width {1}] ${{ l.name }}
+connect_bd_net [get_bd_pins {{ l.name }}/CLK] [get_bd_pins user_clk]
+connect_bd_net [get_bd_pins {{ l.name }}/D] [get_bd_pins {{ l.replica }}/Q]
+{% endfor %}
 {% for r in resets %}
-connect_bd_net [get_bd_pins {{ r.src_pin }}] [get_bd_pins {{ r.replica }}/Q]
+connect_bd_net [get_bd_pins {{ r.src_pin }}] [get_bd_pins {{ r.leaf }}/Q]
 {% endfor %}
 
 # === Debug hub (paired with AXIS ILA) — created BEFORE the SmartConnect MI loop ===
@@ -792,9 +813,20 @@ connect_bd_intf_net [get_bd_intf_pins {{ sc.si_from.name }}] [get_bd_intf_pins {
 connect_bd_intf_net [get_bd_intf_pins {{ sc.si_from.prev }}/M{{ "%02d"|format(sc.chain_slot) }}_AXI] [get_bd_intf_pins {{ sc.name }}/S00_AXI]
 {% endif %}
 
-# MI (master) connections to kernel AXI-Lite pins
+# MI (master) connections to kernel AXI-Lite pins, each through a register slice
+# of its own: one SmartConnect drives up to 16 kernels spread over the region,
+# and the slice lets the placer split each of those wires into two hops.
 {% for m in sc.mi %}
+{% if m.slice %}
+set {{ m.slice }} [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_register_slice:2.1 {{ m.slice }} ]
+set_property -dict [list CONFIG.PROTOCOL {AXI4LITE} CONFIG.DATA_WIDTH [get_property CONFIG.DATA_WIDTH [get_bd_intf_pins {{ m.dst_pin }}]] CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH [get_bd_intf_pins {{ m.dst_pin }}]] CONFIG.MAX_BURST_LENGTH {1} CONFIG.REG_AW {1} CONFIG.REG_AR {1} CONFIG.REG_W {1} CONFIG.REG_R {1} CONFIG.REG_B {1}] ${{ m.slice }}
+connect_bd_net [get_bd_pins {{ m.slice }}/aclk]    [get_bd_pins user_clk]
+connect_bd_net [get_bd_pins {{ m.slice }}/aresetn] [get_bd_pins {{ m.slice_rst }}]
+connect_bd_intf_net [get_bd_intf_pins {{ sc.name }}/M{{ "%02d"|format(m.slot) }}_AXI] [get_bd_intf_pins {{ m.slice }}/S_AXI]
+connect_bd_intf_net [get_bd_intf_pins {{ m.slice }}/M_AXI] [get_bd_intf_pins {{ m.dst_pin }}]
+{% else %}
 connect_bd_intf_net [get_bd_intf_pins {{ sc.name }}/M{{ "%02d"|format(m.slot) }}_AXI] [get_bd_intf_pins {{ m.dst_pin }}]
+{% endif %}
 {% endfor %}
 
 {% endfor %}

@@ -142,11 +142,13 @@ def test_floorplan_xdc_makes_one_child_pblock_per_used_slr():
     # Child pblocks start soft; pinning must be hard.
     assert xdc.count(
         "set_property IS_SOFT FALSE [get_pblocks pblock_slash_slr") == 2
-    # Each SLR pblock also holds the reset replica feeding its kernels.
+    # Each SLR pblock also holds its kernels' own reset registers and the reset
+    # replica feeding those.
     assert ("add_cells_to_pblock [get_pblocks pblock_slash_slr1] [get_cells -quiet "
-            "{top_i/slash/k_0 top_i/slash/k_2 top_i/slash/rst_repl_slr1}]") in xdc
+            "{top_i/slash/k_0 top_i/slash/k_2 top_i/slash/rst_leaf_k_0 "
+            "top_i/slash/rst_leaf_k_2 top_i/slash/rst_repl_slr1}]") in xdc
     assert ("add_cells_to_pblock [get_pblocks pblock_slash_slr0] [get_cells -quiet "
-            "{top_i/slash/k_1 top_i/slash/rst_repl_slr0}]") in xdc
+            "{top_i/slash/k_1 top_i/slash/rst_leaf_k_1 top_i/slash/rst_repl_slr0}]") in xdc
 
 
 def test_hbm_slr_xdc_keeps_hbm_logic_in_slr2():

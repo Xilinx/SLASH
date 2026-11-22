@@ -286,5 +286,6 @@ def test_floorplan_xdc_reaches_the_slash_rm_build_only_when_pinned(monkeypatch, 
     xdc = Path(argvs[-1][argvs[-1].index("--floorplan-xdc") + 1])
     text = xdc.read_text()
     assert "create_pblock pblock_slash_slr2" in text
-    assert "[get_cells -quiet {top_i/slash/perf_0 top_i/slash/rst_repl_slr2}]" in text
+    assert ("[get_cells -quiet {top_i/slash/perf_0 top_i/slash/rst_leaf_perf_0 "
+            "top_i/slash/rst_repl_slr2}]") in text
     assert "perf_1" not in text
