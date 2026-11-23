@@ -1,1 +1,7 @@
 smbus_*
+# simulator outputs of the IPs' self-checking testbenches (sim/run.sh)
+*/sim/xsim.dir/
+*/sim/*.pb
+*/sim/*.jou
+*/sim/*.wdb
+*/sim/.Xil/

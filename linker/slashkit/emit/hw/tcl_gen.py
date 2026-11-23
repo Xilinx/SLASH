@@ -23,6 +23,7 @@ import re
 
 from slashkit.emit.render import render_template, export_package
 from slashkit.emit.hw.user_region.kernel_ctx import build_kernel_add_context
+from slashkit.emit.hw.user_region.noc_guard_ctx import build_noc_guard_context
 from slashkit.emit.hw.user_region.smartconnect_ctx import build_axilite_smartconnect_context
 from slashkit.emit.hw.user_region.hbm_ctx import build_hbm_smartconnect_context
 from slashkit.emit.hw.user_region.ddr_ctx import build_ddr_smartconnect_context
@@ -276,6 +277,7 @@ def generate_tcl(config: LinkerConfiguration) -> None:
     control_slaves = hub_slaves + anchor_slaves
 
     ctx = build_kernel_add_context(instances)
+    ctx.update(build_noc_guard_context(instances))
     ctx.update(build_data_width_param_context(instances))
     ctx.update(build_axilite_smartconnect_context(
         instances, extra_slaves=[s["dst_pin"] for s in control_slaves]))

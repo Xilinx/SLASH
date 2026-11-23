@@ -1401,6 +1401,61 @@ connect_bd_intf_net \
 {% endfor %}
 
 
+# === NoC port guards ===
+# Every kernel AXI4 master that reaches a NoC port of the region on its own (DDR, host, virtual
+# ports) goes through a guard (amd.com:slash:noc_guard) that follows the HBM strip's BLOCK and
+# FORCE: under FORCE it finishes the write data the NoC is owed and drops every response, so the
+# NMU can be emptied whatever the kernel does before the region is reconfigured or reset. HBM
+# ports need none (the static strip does it). user_drained is the AND of the guards' drained.
+# A shell without the user_force port (one built before the guards) gets none.
+proc slash_add_noc_guard {name src clk rst} {
+    set mp  [get_bd_intf_pins $src]
+    set net [get_bd_intf_nets -quiet -of_objects $mp]
+    if {$net eq ""} { return "" }
+    set dst [get_bd_intf_pins -of_objects $net -filter {MODE == Slave}]
+    set idw [get_property CONFIG.ID_WIDTH $mp]
+    if {$idw eq "" || $idw < 1} { set idw 1 }
+    delete_bd_objs $net
+    set g [create_bd_cell -type ip -vlnv amd.com:slash:noc_guard:1.0 $name]
+    set_property -dict [list CONFIG.DATA_WIDTH [get_property CONFIG.DATA_WIDTH $mp] CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH $mp] CONFIG.ID_WIDTH $idw] $g
+    connect_bd_intf_net $mp [get_bd_intf_pins $name/s_axi]
+    connect_bd_intf_net [get_bd_intf_pins $name/m_axi] $dst
+    connect_bd_net [get_bd_pins $name/aclk] [get_bd_pins $clk]
+    connect_bd_net [get_bd_pins $name/aresetn] [get_bd_pins $rst]
+    connect_bd_net [get_bd_ports user_block] [get_bd_pins $name/block_in]
+    connect_bd_net [get_bd_ports user_force] [get_bd_pins $name/force_in]
+    return [get_bd_pins $name/drained]
+}
+if {[get_bd_ports -quiet user_force] ne ""} {
+    set slash_guard_drained {}
+{% for g in noc_guards|default([]) %}
+    set d [slash_add_noc_guard {{ g.name }} {{ g.src_pin }} {{ g.clk_pin }} {{ g.rst_pin }}]
+    if {$d ne ""} { lappend slash_guard_drained $d }
+{% endfor %}
+    if {[llength $slash_guard_drained]} {
+        create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconcat:1.0 guard_drained_cat
+        set_property CONFIG.NUM_PORTS [llength $slash_guard_drained] [get_bd_cells guard_drained_cat]
+        create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilreduced_logic:1.0 guard_drained_and
+        set_property -dict [list CONFIG.C_OPERATION {and} CONFIG.C_SIZE [llength $slash_guard_drained]] [get_bd_cells guard_drained_and]
+        set i 0
+        foreach d $slash_guard_drained {
+            connect_bd_net $d [get_bd_pins guard_drained_cat/In$i]
+            incr i
+        }
+        connect_bd_net [get_bd_pins guard_drained_cat/dout] [get_bd_pins guard_drained_and/Op1]
+        connect_bd_net [get_bd_pins guard_drained_and/Res] [get_bd_ports user_drained]
+    } else {
+        # No guard: drained whenever the region is out of reset, as an idle guard is. The port
+        # must stay a scalar, as in the static: a [0:0] source (ilconstant, proc_sys_reset)
+        # turns it into user_drained[0], which no longer matches the static's partition pin
+        # (Netlist 29-5, then Place 30-8423). ilreduced_logic's Res is a scalar.
+        create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilreduced_logic:1.0 guard_drained_and
+        set_property -dict [list CONFIG.C_OPERATION {and} CONFIG.C_SIZE {1}] [get_bd_cells guard_drained_and]
+        connect_bd_net [get_bd_pins rst_spine_sync/peripheral_aresetn] [get_bd_pins guard_drained_and/Op1]
+        connect_bd_net [get_bd_pins guard_drained_and/Res] [get_bd_ports user_drained]
+    }
+}
+
 # === Optional AXIS ILA debug ===
 {% if debug_axis_ila_enabled|default(false) %}
 set {{ debug_axis_ila_name }} [ create_bd_cell -type ip -vlnv xilinx.com:ip:axis_ila:1.3 {{ debug_axis_ila_name }} ]
