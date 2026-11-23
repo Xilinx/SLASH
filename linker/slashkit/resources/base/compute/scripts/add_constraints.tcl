@@ -29,6 +29,14 @@ import_files -fileset utils_1   -norecurse "$src_dir/../constraints/write_device
 set_property -dict { used_in_synthesis false    processing_order NORMAL } [get_files *impl.xdc]
 set_property -dict { used_in_synthesis false    processing_order NORMAL } [get_files *impl.pins.xdc]
 
+# SLASH_DEFAULT_RM=lite on a shell with the HBM strip: keep the default RM's boundary slices
+# (common/constraints/default_rm_lite.xdc; default_rm_lite.tcl counts them).
+if {[info exists ::env(SLASH_DEFAULT_RM)] && $::env(SLASH_DEFAULT_RM) eq "lite"
+    && [info exists ::slash_lite_hbm_bnd] && $::slash_lite_hbm_bnd > 0} {
+  import_files -fileset constrs_1 -norecurse "$src_dir/../../common/constraints/default_rm_lite.xdc"
+  set_property -dict { used_in_synthesis false    processing_order NORMAL } [get_files *default_rm_lite.xdc]
+}
+
 set_property STEPS.OPT_DESIGN.TCL.POST         [get_files *opt.post.tcl]                [get_runs impl_1]
 set_property STEPS.PLACE_DESIGN.TCL.PRE        [get_files *place.pre.tcl]               [get_runs impl_1]
 set_property STEPS.WRITE_DEVICE_IMAGE.TCL.PRE  [get_files *write_device_image.pre.tcl]  [get_runs impl_1]
