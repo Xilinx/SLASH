@@ -703,6 +703,7 @@ proc create_hier_cell_clk_rst_shell { parentCell nameHier } {
   create_bd_pin -dir O -from 0 -to 0 -type rst service_arstn
   create_bd_pin -dir O -type clk slash_clk
   create_bd_pin -dir O -from 0 -to 0 -type rst slash_arstn
+  create_bd_pin -dir I slash_region_rst
 
   # Create instance: axi_noc_0, and set properties
   set axi_noc_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_noc:1.1 axi_noc_0 ]
@@ -800,6 +801,8 @@ proc create_hier_cell_clk_rst_shell { parentCell nameHier } {
 
   # Create instance: proc_sys_reset_0, and set properties
   set proc_sys_reset_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 proc_sys_reset_0 ]
+  # aux_reset_in: the HBM strip's RGN_RST, which holds the user region in reset (vrtd region reset)
+  set_property CONFIG.C_AUX_RESET_HIGH {1} $proc_sys_reset_0
 
   # Create instance: proc_sys_reset_1, and set properties
   set proc_sys_reset_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 proc_sys_reset_1 ]
@@ -890,6 +893,8 @@ proc create_hier_cell_clk_rst_shell { parentCell nameHier } {
   [get_bd_pins slash_rst_pipe_slr0/D]
   connect_bd_net -net slash_rst_pipe_slr0_Q  [get_bd_pins slash_rst_pipe_slr0/Q] \
   [get_bd_pins slash_arstn]
+
+  connect_bd_net [get_bd_pins slash_region_rst] [get_bd_pins proc_sys_reset_0/aux_reset_in]
 
   # Restore current instance
   current_bd_instance $oldCurInst
@@ -2653,6 +2658,9 @@ proc create_hier_cell_static_region { parentCell nameHier } {
   create_bd_pin -dir O -from 0 -to 0 -type rst peripheral_aresetn1
   create_bd_pin -dir O -type clk clk_out3
   create_bd_pin -dir O -from 0 -to 0 -type rst peripheral_aresetn2
+  create_bd_pin -dir O user_block
+  create_bd_pin -dir O user_force
+  create_bd_pin -dir I region_drained
 
   # Create instance: noc
   create_hier_cell_noc $hier_obj noc
@@ -2946,6 +2954,13 @@ proc create_hier_cell_static_region { parentCell nameHier } {
   [get_bd_pins hbm_strip/bnd_locked]
   connect_bd_intf_net -intf_net clk_rst_shell_M_AXI_HBM_STRIP [get_bd_intf_pins clk_rst_shell/M_AXI_HBM_STRIP] [get_bd_intf_pins hbm_strip/s_axil]
 
+  # The user region's own NoC ports follow the strip's BLOCK and FORCE (their guards) and report
+  # back when they are empty; RGN_RST holds the region in reset.
+  connect_bd_net [get_bd_pins hbm_strip/user_block] [get_bd_pins user_block]
+  connect_bd_net [get_bd_pins hbm_strip/user_force] [get_bd_pins user_force]
+  connect_bd_net [get_bd_pins region_drained] [get_bd_pins hbm_strip/region_drained]
+  connect_bd_net [get_bd_pins hbm_strip/region_rst] [get_bd_pins clk_rst_shell/slash_region_rst]
+
   # Restore current instance
   current_bd_instance $oldCurInst
 }
@@ -3223,6 +3238,9 @@ proc create_root_design { parentCell } {
   # Create port connections
   connect_bd_net -net arstn_2  [get_bd_pins static_region/peripheral_aresetn2] \
   [get_bd_pins slash/arstn]
+  connect_bd_net [get_bd_pins static_region/user_block] [get_bd_pins slash/user_block]
+  connect_bd_net [get_bd_pins static_region/user_force] [get_bd_pins slash/user_force]
+  connect_bd_net [get_bd_pins slash/user_drained] [get_bd_pins static_region/region_drained]
   connect_bd_net -net aved_pl0_ref_clk -boundary_type upper  [get_bd_pins static_region/pl0_ref_clk]
   connect_bd_net -net static_region_clk_out2  [get_bd_pins static_region/clk_out2] \
   [get_bd_pins slash/static_region_clk]

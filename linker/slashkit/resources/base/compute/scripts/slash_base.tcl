@@ -134,6 +134,11 @@ xilinx.com:ip:smartconnect:1.0\
 xilinx.com:ip:axi_noc:1.1\
 xilinx.com:ip:c_shift_ram:12.0\
 xilinx.com:inline_hdl:ilreduced_logic:1.0\
+xilinx.com:ip:proc_sys_reset:5.0\
+xilinx.com:ip:axi_register_slice:2.1\
+amd.com:slash:noc_guard:1.0\
+xilinx.com:inline_hdl:ilconcat:1.0\
+xilinx.com:inline_hdl:ilconstant:1.0\
 "
 
    set list_ips_missing ""
@@ -1140,6 +1145,11 @@ proc create_root_design { parentCell } {
 
   # Create ports
   set arstn [ create_bd_port -dir I -type rst arstn ]
+  # The HBM strip's BLOCK and FORCE for the region's own NoC ports (their guards), and back to the
+  # strip when every one of them is empty.
+  set user_block [ create_bd_port -dir I user_block ]
+  set user_force [ create_bd_port -dir I user_force ]
+  set user_drained [ create_bd_port -dir O user_drained ]
   set static_region_clk [ create_bd_port -dir I -type clk -freq_hz 450000000 static_region_clk ]
   set_property -dict [ list \
    CONFIG.ASSOCIATED_BUSIF {HBM_AXI_63:HBM_AXI_62:HBM_AXI_61:HBM_AXI_60:HBM_AXI_59:HBM_AXI_58:HBM_AXI_57:HBM_AXI_56:HBM_AXI_55:HBM_AXI_54:HBM_AXI_53:HBM_AXI_52:HBM_AXI_51:HBM_AXI_50:HBM_AXI_49:HBM_AXI_48:HBM_AXI_47:HBM_AXI_46:HBM_AXI_45:HBM_AXI_44:HBM_AXI_43:HBM_AXI_42:HBM_AXI_41:HBM_AXI_40:HBM_AXI_39:HBM_AXI_38:HBM_AXI_37:HBM_AXI_36:HBM_AXI_35:HBM_AXI_34:HBM_AXI_33:HBM_AXI_32:HBM_AXI_31:HBM_AXI_30:HBM_AXI_29:HBM_AXI_28:HBM_AXI_27:HBM_AXI_26:HBM_AXI_25:HBM_AXI_24:HBM_AXI_23:HBM_AXI_22:HBM_AXI_21:HBM_AXI_20:HBM_AXI_19:HBM_AXI_18:HBM_AXI_17:HBM_AXI_16:HBM_AXI_15:HBM_AXI_14:HBM_AXI_13:HBM_AXI_12:HBM_AXI_11:HBM_AXI_10:HBM_AXI_09:HBM_AXI_08:HBM_AXI_07:HBM_AXI_06:HBM_AXI_05:HBM_AXI_04:HBM_AXI_03:HBM_AXI_02:HBM_AXI_01:HBM_AXI_00} \
@@ -2700,12 +2710,8 @@ proc create_root_design { parentCell } {
    CONFIG.ASSOCIATED_BUSIF {S00_AXI} \
  ] [get_bd_pins /axi_noc_1/aclk0]
 
-  # Create instance: c_shift_ram_0, and set properties
-  set c_shift_ram_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:c_shift_ram:12.0 c_shift_ram_0 ]
-  set_property -dict [list \
-    CONFIG.Depth {1} \
-    CONFIG.Width {1} \
-  ] $c_shift_ram_0
+  # Create instance: rst_spine_sync, the reset spine's entry from the static region
+  set rst_spine_sync [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_spine_sync ]
 
 
 
@@ -3367,12 +3373,16 @@ proc create_root_design { parentCell } {
   [get_bd_pins hbm_bnd_63/aresetn]
   connect_bd_net -net arstn_1  [get_bd_ports arstn] \
   [get_bd_pins hbm_reset_bnd/ext_reset_in] \
-  [get_bd_pins c_shift_ram_0/D]
+  [get_bd_pins rst_spine_sync/ext_reset_in]
   # The reconfigurable region's interconnect_aresetn spine.
   #
   # arstn arrives already registered by the static shell (slash_rst_pipe_slr0)
-  # and is registered again here before fanning out to every smartconnect,
-  # kernel and NoC bridge in the region.
+  # and enters the region through a proc_sys_reset (an XPM synchroniser), as in
+  # every module the linker builds, before fanning out to every smartconnect,
+  # kernel and NoC bridge in the region. A module built against the abstract
+  # shell cannot time a plain register on this path: user_clk is created on the
+  # module's clock pin, so the static insertion delay of the launch clock shows
+  # up as skew.
   #
   # This used to run through a util_ds_buf BUFG_FABRIC. A fabric clock buffer is
   # a single fixed site: the placer cannot move it toward the loads and cannot
@@ -3381,7 +3391,7 @@ proc create_root_design { parentCell } {
   # (98.3%) was pure routing over a single logic level -- the buffer itself --
   # and it was the critical path of the whole region, with and without a debug
   # ILA present.
-  connect_bd_net -net c_shift_ram_0_Q  [get_bd_pins c_shift_ram_0/Q] \
+  connect_bd_net -net rst_spine_sync_peripheral_aresetn  [get_bd_pins rst_spine_sync/peripheral_aresetn] \
   [get_bd_pins ilreduced_logic_0/Op1]
   connect_bd_net -net clk_wizard_0_clk_out1  [get_bd_ports user_clk] \
   [get_bd_pins ddr_noc_0/aclk0] \
@@ -3547,7 +3557,7 @@ proc create_root_design { parentCell } {
   [get_bd_pins hbm_sc_63/aclk] \
   [get_bd_pins axi_noc_1/aclk0] \
   [get_bd_pins axi_noc_0/aclk0] \
-  [get_bd_pins c_shift_ram_0/CLK] \
+  [get_bd_pins rst_spine_sync/slowest_sync_clk] \
   [get_bd_pins rst_repl_hbm_sc/CLK] \
   [get_bd_pins rst_repl_hbm_bw/CLK] \
   [get_bd_pins rst_repl_misc/CLK] \
@@ -3860,6 +3870,95 @@ proc create_root_design { parentCell } {
   [get_bd_pins hbm_bnd_62/aclk] \
   [get_bd_pins hbm_sc_63/aclk1] \
   [get_bd_pins hbm_bnd_63/aclk]
+
+  # Kernel resets and control ports, as the linker builds them in a linked module: every HLS
+  # kernel takes its reset from a register of its own after its family's replica, and reaches
+  # s_axi_control through an AXI4-Lite register slice of its own, reset by that register. One
+  # replica driving every kernel of the region, or one SmartConnect driving the address and write
+  # data of 16 kernels spread across it, does not reach the far loads within a period. Kernels
+  # leave reset one cycle after the interconnect.
+  foreach kernel [lsort -dictionary [get_bd_cells -filter {VLNV =~ "xilinx.com:hls:*"}]] {
+    set name [string trimleft $kernel /]
+    set rst_pin [get_bd_pins -quiet $kernel/ap_rst_n]
+    set rst_net [get_bd_nets -quiet -of_objects $rst_pin]
+    if {$rst_net eq ""} { continue }
+    set replica_q [get_bd_pins -of_objects $rst_net -filter {DIR == O}]
+    disconnect_bd_net $rst_net $rst_pin
+    set leaf [ create_bd_cell -type ip -vlnv xilinx.com:ip:c_shift_ram:12.0 rst_leaf_$name ]
+    set_property -dict [list CONFIG.Depth {1} CONFIG.Width {1}] $leaf
+    connect_bd_net [get_bd_pins $leaf/CLK] [get_bd_pins $kernel/ap_clk]
+    connect_bd_net [get_bd_pins $leaf/D] $replica_q
+    connect_bd_net [get_bd_pins $leaf/Q] $rst_pin
+
+    set ctl [get_bd_intf_pins -quiet $kernel/s_axi_control]
+    set ctl_net [get_bd_intf_nets -quiet -of_objects $ctl]
+    if {$ctl_net eq ""} { continue }
+    set mi [get_bd_intf_pins -of_objects $ctl_net -filter {MODE == Master}]
+    delete_bd_objs $ctl_net
+    set rs [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_register_slice:2.1 axil_rs_$name ]
+    set_property -dict [list \
+      CONFIG.PROTOCOL {AXI4LITE} \
+      CONFIG.DATA_WIDTH [get_property CONFIG.DATA_WIDTH $ctl] \
+      CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH $ctl] \
+      CONFIG.MAX_BURST_LENGTH {1} \
+      CONFIG.REG_AW {1} CONFIG.REG_AR {1} CONFIG.REG_W {1} CONFIG.REG_R {1} CONFIG.REG_B {1} \
+    ] $rs
+    connect_bd_net [get_bd_pins $rs/aclk] [get_bd_pins $kernel/ap_clk]
+    connect_bd_net [get_bd_pins $rs/aresetn] [get_bd_pins $leaf/Q]
+    connect_bd_intf_net $mi [get_bd_intf_pins $rs/S_AXI]
+    connect_bd_intf_net [get_bd_intf_pins $rs/M_AXI] $ctl
+  }
+
+  # A guard in front of every kernel AXI4 master that reaches the NoC on its own (DDR, host);
+  # the HBM ports go through hbm_sc_* to the static strip, which does the same for them. Under
+  # BLOCK and FORCE a guard empties its NoC port whatever the kernel does (see slash_noc_guard.sv),
+  # so the region can be reconfigured or reset with nothing left in an NMU.
+  set guard_drained {}
+  foreach kernel [lsort -dictionary [get_bd_cells -filter {VLNV =~ "xilinx.com:hls:*"}]] {
+    set name [string trimleft $kernel /]
+    foreach mp [lsort [get_bd_intf_pins -quiet -of_objects $kernel -filter {MODE == Master && VLNV =~ "xilinx.com:interface:aximm_rtl:*"}]] {
+      set net [get_bd_intf_nets -quiet -of_objects $mp]
+      if {$net eq ""} { continue }
+      set dst [get_bd_intf_pins -of_objects $net -filter {MODE == Slave}]
+      if {[string match "/hbm_sc_*" $dst]} { continue }
+      set g "guard_${name}_[get_property NAME $mp]"
+      set idw [get_property CONFIG.ID_WIDTH $mp]
+      if {$idw eq "" || $idw < 1} { set idw 1 }
+      delete_bd_objs $net
+      set gc [ create_bd_cell -type ip -vlnv amd.com:slash:noc_guard:1.0 $g ]
+      set_property -dict [list \
+        CONFIG.DATA_WIDTH [get_property CONFIG.DATA_WIDTH $mp] \
+        CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH $mp] \
+        CONFIG.ID_WIDTH $idw \
+      ] $gc
+      connect_bd_intf_net $mp [get_bd_intf_pins $gc/s_axi]
+      connect_bd_intf_net [get_bd_intf_pins $gc/m_axi] $dst
+      connect_bd_net [get_bd_pins $gc/aclk] [get_bd_pins $kernel/ap_clk]
+      set grst [get_bd_pins -quiet rst_leaf_$name/Q]
+      if {$grst eq ""} { set grst [get_bd_pins ilreduced_logic_0/Res] }
+      connect_bd_net [get_bd_pins $gc/aresetn] $grst
+      connect_bd_net [get_bd_ports user_block] [get_bd_pins $gc/block_in]
+      connect_bd_net [get_bd_ports user_force] [get_bd_pins $gc/force_in]
+      lappend guard_drained [get_bd_pins $gc/drained]
+    }
+  }
+  if {[llength $guard_drained]} {
+    set guard_cat [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconcat:1.0 guard_drained_cat ]
+    set_property CONFIG.NUM_PORTS [llength $guard_drained] $guard_cat
+    set guard_and [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilreduced_logic:1.0 guard_drained_and ]
+    set_property -dict [list CONFIG.C_OPERATION {and} CONFIG.C_SIZE [llength $guard_drained]] $guard_and
+    set i 0
+    foreach d $guard_drained {
+      connect_bd_net $d [get_bd_pins $guard_cat/In$i]
+      incr i
+    }
+    connect_bd_net [get_bd_pins $guard_cat/dout] [get_bd_pins $guard_and/Op1]
+    connect_bd_net [get_bd_pins $guard_and/Res] [get_bd_ports user_drained]
+  } else {
+    set guard_one [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconstant:1.0 guard_drained_one ]
+    set_property -dict [list CONFIG.CONST_WIDTH {1} CONFIG.CONST_VAL {1}] $guard_one
+    connect_bd_net [get_bd_pins $guard_one/dout] [get_bd_ports user_drained]
+  }
 
   # Create address segments
   assign_bd_address -offset 0x060000000000 -range 0x000800000000 -target_address_space [get_bd_addr_spaces ddr_bandwidth_64/Data_m_axi_gmem0] [get_bd_addr_segs M00_INI/Reg] -force

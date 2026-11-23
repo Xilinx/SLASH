@@ -6,8 +6,8 @@
 HBM Strip
 ###############
 
-The compute shell connects the user region to the 64 HBM pseudo-channels through a static *HBM
-strip*: one block of shell logic that sits in a band of slice rows directly below the HBM NMUs.
+Both shells connect the user region to the 64 HBM pseudo-channels through a static *HBM strip*:
+one block of shell logic that sits in a band of slice rows directly below the HBM NMUs.
 This page explains why the strip exists, how the HBM path is clocked, what each strip port does,
 and the floorplan and timing rules that come with it.
 
@@ -147,16 +147,21 @@ Offset      Access  Contents
                     and R still flow. bit 1 FORCE: ignore the user region
                     and terminate what the NMUs hold. bit 2 FIFO_RST:
                     reset the CDC FIFOs and the boundary side (set only
-                    with FORCE)
+                    with FORCE). bit 3 RGN_RST: hold the user region in
+                    reset
 0x04 STATUS ro      bit 0 all ports drained on the boundary side, bit 1
                     all drained on the HBM side, bit 2 all forced, bit 3
-                    HBM clock locked, bit 4 boundary clock locked
+                    HBM clock locked, bit 4 boundary clock locked, bit 5
+                    the user region's own NoC ports drained, bit 6 some
+                    port stalled
 0x08 ID     ro      ``0x48425354``
 0x0C CONFIG ro      bits 7:0 ports, 15:8 boundary bytes per beat, 23:16
-                    NMU bytes per beat
+                    NMU bytes per beat, 31:24 register set (1: RGN_RST,
+                    bits 5 and 6 of STATUS, 0x28/0x2C)
 0x10, 0x14  ro      boundary side drained, ports 0–31 and 32–63
 0x18, 0x1C  ro      HBM side drained, ports 0–31 and 32–63
 0x20, 0x24  ro      HBM side forced, ports 0–31 and 32–63
+0x28, 0x2C  ro      HBM side stalled, ports 0–31 and 32–63
 =========== ======= ====================================================
 
 Under FORCE the HBM side stops issuing AW and AR, fills the W beats it still owes the NMU with
@@ -170,7 +175,8 @@ clock:
 
 #. set BLOCK and wait (up to 100 ms) until every port reports the boundary side drained; if the
    user region does not return its responses, carry on: FORCE does not need it;
-#. set FORCE and wait until every port reports the HBM side drained;
+#. set FORCE and wait until every port reports the HBM side drained and, with register set 1,
+   until the user region's own NoC ports report drained (see `The user region's own NoC ports`_);
 #. set FIFO_RST;
 #. load the partial image, or retune the clock;
 #. clear FIFO_RST, then FORCE and BLOCK.
@@ -180,14 +186,59 @@ partial load it stays forced, so whatever was loaded stays disconnected from the
 next successful load. On a shell without a strip (the service shell, older compute shells) the
 ID register does not match and ``vrtd`` skips the sequence.
 
+``vrtd`` is the only owner of this sequence. A partial loaded any other way (over JTAG, from the
+Vivado Hardware Manager) must be wrapped in it by whoever loads it: without it, a partial loaded
+over JTAG onto a running shell left every port of the strip holding transactions that never
+completed (STATUS ``0x18`` before any kernel had run), since while the region was reconfigured
+the strip took whatever its half-configured outputs drove. Versal gives the fabric no signal that
+a region is being reconfigured, so the strip cannot do this by itself.
+
+The user region's own NoC ports
+-------------------------------
+
+The HBM ports are not the only way a kernel reaches the NoC: DDR, host memory and the virtual
+ports go through NoC NMUs inside the user region. A kernel that stops taking its read data, or
+stops sending the write data it owes, leaves such an NMU busy, and the NoC shutdown at the start
+of the next partial image then waits for it until the load fails. So every kernel AXI4 master
+that does not go to HBM reaches the NoC through a guard (``amd.com:slash:noc_guard``, in the user
+region, on the kernel's clock) with the same contract as the strip's HBM side:
+
+* a W beat goes out only for an AW already handed to the NoC, and WLAST comes from the AW
+  lengths, so the NMU never holds write data it has no address for;
+* BLOCK: no new AW or AR (one already presented stays presented until taken);
+* FORCE: the W beats still owed go out with WSTRB = 0, and every B and R is accepted and dropped;
+* *drained*: nothing left in the port.
+
+The strip's BLOCK and FORCE reach the guards as the region's ``user_block`` and ``user_force``
+inputs, and the AND of every guard's *drained* comes back as ``user_drained`` (STATUS bit 5). The
+linker puts a guard on every such kernel port; the default RM has them on its DDR and host
+kernels. HBM ports need none.
+
+Region reset and stall detection
+--------------------------------
+
+RGN_RST holds the user region in reset (it drives the region's reset block,
+``proc_sys_reset_0``). ``vrtd`` resets a region on request (``VRTD_REQ_REGION_OP``, RESET;
+``vrt::Device::resetRegion()``): quiesce as above, RGN_RST for 1 ms, release. Kernels start over;
+the loaded design stays loaded. This recovers a region whose kernels hung with transactions in
+flight without loading it again.
+
+A port is *stalled* when its NMU holds transactions and none of AW, AR, B or R has moved for
+2^25 HBM clock cycles (about 75 ms), typically behind a kernel that stopped taking its
+responses. The flag is only reported (STATUS bit 6, 0x28/0x2C; ``VRTD_REQ_REGION_OP``, STATUS;
+``vrt::Device::getStalledHbmPorts()``); what to do about it is the host's decision.
+
 Clocking
 ========
 
 The HBM clock comes from a DPLL in SLR2 (``DPLL_X0Y18``) at 450 MHz; SLR2 has no MMCM. Its output
 drives a global buffer for the strip's HBM side and the NMUs.
 
-The boundary clock comes from ``clk_wizard_service`` at 450 MHz nominal, and the strip's boundary
-side is closed at that frequency when the shell is built. A user region is implemented against
+The boundary clock comes from a clock wizard at 450 MHz nominal, and the strip's boundary side is
+closed at that frequency when the shell is built. In the compute shell it is ``clk_wizard_service``
+(BAR4 + 0x10000), which the compute shell otherwise does not use; in the service shell, whose
+service wizard runs the service layer, it is a wizard of its own, ``clk_wizard_bnd`` (BAR4 +
+0x40000). ``vrtd`` resolves which one from the shell's build ID (``VRTD_CLOCK_REGION_BOUNDARY``). A user region is implemented against
 the same 450 MHz, without overriding the clock at the region boundary: an override at a different
 period would leave the static and region ends of the 40,000 boundary signals on two clocks of
 different periods, and Vivado would time them against their beat frequency. After the region is
@@ -197,7 +248,8 @@ routed, the linker reads the worst setup slack of each clock that enters it:
   boundary clock cannot lower the user clock);
 * the boundary clock frequency is the nominal one, lowered when its slack is negative, and is
   recorded as ``BoundaryClockFrequency`` in ``system_map.xml``. VRT programs the boundary clock
-  wizard to it at load, never above it. Below 400 MHz the linker warns that each HBM port gets
+  wizard to it at load, never above it. The linker records it only for a static shell that has
+  the strip (its default RM ends the HBM ports in ``hbm_strip_bnd``). Below 400 MHz the linker warns that each HBM port gets
   32 B × f instead of 12.8 GB/s.
 
 All three clocks derive from ``pl3_ref_clk``, so Vivado treats them as related clocks. Every path
