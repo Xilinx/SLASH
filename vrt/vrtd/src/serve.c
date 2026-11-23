@@ -305,6 +305,13 @@ static uint16_t client_handle_request_clock_op(
     struct vrtd_resp_clock_op *resp_body,
     uint16_t *resp_size
 );
+static uint16_t client_handle_request_region_op(
+    struct client *client,
+    const struct vrtd_req_region_op *req_body,
+    uint16_t req_size,
+    struct vrtd_resp_region_op *resp_body,
+    uint16_t *resp_size
+);
 static uint16_t client_handle_request_get_sensor_info(
     struct client *client,
     const struct vrtd_req_get_sensor_info *req_body,
@@ -350,6 +357,7 @@ static const char *vrtd_opcode_to_string(uint16_t opcode)
     case VRTD_REQ_GET_SENSOR_INFO:   return "GET_SENSOR_INFO";
     case VRTD_REQ_BUFFER_OPEN_RAW:   return "BUFFER_OPEN_RAW";
     case VRTD_REQ_SET_SHELL_STATE:   return "SET_SHELL_STATE";
+    case VRTD_REQ_REGION_OP:         return "REGION_OP";
     default:                         return "UNKNOWN";
     }
 }
@@ -1347,6 +1355,16 @@ static int client_handle_request(struct client *client)
                 CLIENT_IN_BODY(*client, vrtd_req_clock_op),
                 req_header->size,
                 CLIENT_OUT_BODY(*client, vrtd_resp_clock_op),
+                &size
+            );
+        break;
+    case VRTD_REQ_REGION_OP:
+        resp_header->ret =
+            client_handle_request_region_op(
+                client,
+                CLIENT_IN_BODY(*client, vrtd_req_region_op),
+                req_header->size,
+                CLIENT_OUT_BODY(*client, vrtd_resp_region_op),
                 &size
             );
         break;
@@ -3229,6 +3247,88 @@ static uint16_t client_handle_request_buffer_close(
     return VRTD_RET_OK;
 }
 
+/* ---- REGION_OP ---------------------------------------------------------- */
+
+/**
+ * Handles VRTD_REQ_REGION_OP -- reads the HBM strip's state, or resets the user region.
+ *
+ * RESET quiesces the strip (and with it the guards of the region's own NoC ports), holds the
+ * region in reset and releases the strip (hbm_strip_region_reset); it is refused while a design
+ * write is in progress. Both operations answer with the strip's registers afterwards, all zero
+ * on a shell without a strip.
+ *
+ * Auth: auth_request_region_op (STATUS: query; RESET: design write).
+ * FD passing: none.
+ *
+ * @return VRTD_RET_OK on success, VRTD_RET_INVALID_ARGUMENT for a bad op or a strip that cannot
+ *         reset the region, VRTD_RET_NOEXIST without a strip for RESET, VRTD_RET_BUSY during a
+ *         design write, VRTD_RET_INTERNAL_ERROR when the NMUs did not drain (the strip stays
+ *         forced).
+ */
+static uint16_t client_handle_request_region_op(
+    struct client *client,
+    const struct vrtd_req_region_op *req_body,
+    uint16_t req_size,
+    struct vrtd_resp_region_op *resp_body,
+    uint16_t *resp_size
+)
+{
+    *resp_size = 0;
+
+    if (req_size < sizeof(*req_body)) {
+        LOG(LOG_WARNING, "region_op: malformed request");
+        return VRTD_RET_BAD_REQUEST;
+    }
+
+    int ret = auth_request_region_op(client, req_body);
+    if (ret == -1) {
+        return VRTD_RET_INTERNAL_ERROR;
+    } else if (ret == 0) {
+        return VRTD_RET_AUTH_ERROR;
+    }
+
+    if (req_body->dev_number >= client->state->devices.len) {
+        LOG(LOG_NOTICE, "region_op: device %u does not exist", (unsigned int)req_body->dev_number);
+        return VRTD_RET_NOEXIST;
+    }
+    struct device *d = client->state->devices.d[req_body->dev_number];
+    if (d == NULL || d->clock_driver == NULL) {
+        return VRTD_RET_NOEXIST;
+    }
+    const struct slash_bar_file *bar = d->clock_driver->bar;
+
+    if (req_body->op == VRTD_REGION_OP_RESET) {
+        if (!hbm_strip_present(bar)) {
+            LOG(LOG_NOTICE, "region_op: device %u has no HBM strip to reset the region with",
+                (unsigned int)req_body->dev_number);
+            return VRTD_RET_NOEXIST;
+        }
+        if (d->design_writer != NULL && design_writer_is_busy(d->design_writer)) {
+            return VRTD_RET_BUSY;
+        }
+        if (hbm_strip_region_reset(bar, HBM_STRIP_DRAIN_TIMEOUT_MS) != 0) {
+            int e = errno;
+            LOG(LOG_ERR, "region_op: user region reset of device %u failed: %s",
+                (unsigned int)req_body->dev_number, strerror(e));
+            return e == ENOTSUP ? VRTD_RET_INVALID_ARGUMENT : VRTD_RET_INTERNAL_ERROR;
+        }
+        LOG(LOG_INFO, "region_op: user region of device %u reset", (unsigned int)req_body->dev_number);
+    } else if (req_body->op != VRTD_REGION_OP_STATUS) {
+        return VRTD_RET_INVALID_ARGUMENT;
+    }
+
+    struct hbm_strip_status st = {0};
+    memset(resp_body, 0, sizeof(*resp_body));
+    if (hbm_strip_read_status(bar, &st) == 0) {
+        resp_body->ctrl = st.ctrl;
+        resp_body->status = st.status;
+        resp_body->config = st.config;
+        resp_body->stalled = st.stalled;
+    }
+    *resp_size = sizeof(*resp_body);
+    return VRTD_RET_OK;
+}
+
 /* ---- CLOCK_OP ----------------------------------------------------------- */
 
 /*
@@ -3377,6 +3477,35 @@ static uint16_t client_handle_request_clock_op(
                 "Received invalid clock op %u for user region",
                 (unsigned int)req_body->op
             );
+            return VRTD_RET_INVALID_ARGUMENT;
+        }
+        break;
+    case VRTD_CLOCK_REGION_BOUNDARY:
+        if (req_body->op == VRTD_CLOCK_OP_GET) {
+            if (clock_driver_get_boundary_rate_hz(d->clock_driver, &rate) != 0) {
+                LOG(LOG_WARNING, "clock_op: failed to get boundary clock rate for device %u: %m",
+                    (unsigned int)req_body->dev_number);
+                return errno == ENODEV ? VRTD_RET_NOEXIST : VRTD_RET_INTERNAL_ERROR;
+            }
+        } else if (req_body->op == VRTD_CLOCK_OP_SET
+                   || req_body->op == VRTD_CLOCK_OP_SET_ROUND_DOWN) {
+            if (rate == 0) {
+                LOG(LOG_WARNING, "Received set frequency request with zero rate for boundary clock");
+                return VRTD_RET_INVALID_ARGUMENT;
+            }
+            bool no_exceed = (req_body->op == VRTD_CLOCK_OP_SET_ROUND_DOWN);
+            bool strip_ok = clock_op_strip_quiesce(d);
+            int set_ret = clock_driver_set_boundary_rate_hz(d->clock_driver, &rate, no_exceed);
+            int set_errno = errno;
+            clock_op_strip_release(d, strip_ok);
+            if (set_ret != 0) {
+                LOG(LOG_ERR, "Failed to set boundary clock to %u Hz: %s", req_body->rate_hz,
+                    strerror(set_errno));
+                return set_errno == ENODEV ? VRTD_RET_NOEXIST : VRTD_RET_INTERNAL_ERROR;
+            }
+        } else {
+            LOG(LOG_WARNING, "Received invalid clock op %u for boundary clock",
+                (unsigned int)req_body->op);
             return VRTD_RET_INVALID_ARGUMENT;
         }
         break;

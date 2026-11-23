@@ -38,6 +38,7 @@
 #include <limits>
 #include <thread>
 #include <vrtd/bar.hpp>
+#include <vrtd/error.hpp>
 
 #include <vrt/utils/filesystem_cache.hpp>
 
@@ -285,15 +286,26 @@ Device::Device(const std::string& bdf, const std::string& vrtbinPath, bool progr
                        "Programmed user clock to {} Hz (target {} Hz)", achieved, clockFreq);
         }
         if (program && vrtdDevice.has_value() && boundaryClockFreq > 0) {
-            // Compute shell: the HBM boundary clock (service region wizard) runs the user
-            // region's side of the HBM ports. Program it to the frequency the user region was
-            // timed for, never above; below 400 MHz each HBM port gets less than 12.8 GB/s.
+            // Shells with the HBM strip: the boundary clock runs the user region's side of the HBM
+            // ports. Program it to the frequency the user region was timed for, never above;
+            // below 400 MHz each HBM port gets less than 12.8 GB/s.
             if (boundaryClockFreq > std::numeric_limits<uint32_t>::max()) {
                 throw std::runtime_error(
                     "Boundary clock frequency exceeds vrtd clock API limits");
             }
-            uint32_t achieved = vrtdDevice->setClockRate(
-                vrtd::ClockRegion::Service, static_cast<uint32_t>(boundaryClockFreq), true);
+            uint32_t achieved = 0;
+            try {
+                achieved = vrtdDevice->setClockRate(
+                    vrtd::ClockRegion::Boundary, static_cast<uint32_t>(boundaryClockFreq), true);
+            } catch (const vrtd::Error& e) {
+                // A vrtd without the boundary region: on the compute shell the boundary clock is
+                // the service region wizard.
+                if (requiredShell != ShellType::COMPUTE) {
+                    throw;
+                }
+                achieved = vrtdDevice->setClockRate(
+                    vrtd::ClockRegion::Service, static_cast<uint32_t>(boundaryClockFreq), true);
+            }
             utils::Logger::log(utils::LogLevel::INFO, __PRETTY_FUNCTION__,
                        "Programmed HBM boundary clock to {} Hz (target {} Hz)", achieved,
                        boundaryClockFreq);
@@ -464,6 +476,26 @@ uint64_t Device::getMaxFrequency() {
     } else {
         return 0;
     }
+}
+
+void Device::resetRegion() {
+    if (platform != Platform::HARDWARE || !vrtdDevice.has_value()) {
+        return;
+    }
+    try {
+        vrtd::RegionStatus st = vrtdDevice->resetRegion();
+        utils::Logger::log(utils::LogLevel::INFO, __PRETTY_FUNCTION__,
+                           "User region reset (strip STATUS 0x{:x})", st.status);
+    } catch (const std::exception& e) {
+        throw std::runtime_error(std::string("User region reset failed: ") + e.what());
+    }
+}
+
+uint64_t Device::getStalledHbmPorts() {
+    if (platform != Platform::HARDWARE || !vrtdDevice.has_value()) {
+        return 0;
+    }
+    return vrtdDevice->getRegionStatus().stalled;
 }
 
 void Device::findPlatform() {

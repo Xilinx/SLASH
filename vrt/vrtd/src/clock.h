@@ -55,6 +55,14 @@
 #define CLOCK_DRIVER_USER_REGION_WIZARD_OFFSET 0x00000000u
 /** @brief Register offset of the service-region clock wizard inside BAR4. */
 #define CLOCK_DRIVER_SERVICE_REGION_WIZARD_OFFSET 0x00010000u
+/**
+ * @brief Register offset of the service shell's HBM boundary clock wizard inside BAR4.
+ *
+ * The HBM boundary clock runs the user region's side of the HBM strip. The compute shell uses its
+ * otherwise idle service-region wizard for it; the service shell, whose service wizard runs the
+ * service layer, has a wizard of its own here (only on a shell with the strip).
+ */
+#define CLOCK_DRIVER_SERVICE_SHELL_BOUNDARY_WIZARD_OFFSET 0x00040000u
 /** @} */
 
 /** @brief Output clock index within each wizard (clk_out1 = index 0). */
@@ -190,6 +198,23 @@ int clock_driver_set_service_region_rate_hz(
  * @return 0 on success, -1 if the register window did not respond.
  */
 int clock_driver_get_user_region_rate_hz(struct clock_driver *clk, uint32_t *rate_hz_out);
+
+/**
+ * @brief Get the HBM boundary clock frequency (see CLOCK_DRIVER_SERVICE_SHELL_BOUNDARY_WIZARD_OFFSET).
+ * @return 0 on success, -1 on error; errno = ENODEV on a shell without a boundary clock.
+ */
+int clock_driver_get_boundary_rate_hz(struct clock_driver *clk, uint32_t *rate_hz_out);
+
+/**
+ * @brief Set the HBM boundary clock frequency.
+ * @param no_exceed If true, never select a rate above the request.
+ * @return 0 on success, -1 on error; errno = ENODEV on a shell without a boundary clock.
+ */
+int clock_driver_set_boundary_rate_hz(
+    struct clock_driver *clk,
+    uint32_t *rate_hz_inout,
+    bool no_exceed
+);
 
 /**
  * @brief Set the user-region clock to the requested frequency.

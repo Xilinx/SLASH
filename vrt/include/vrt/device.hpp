@@ -179,6 +179,20 @@ class Device {
     uint64_t getMaxFrequency();
 
     /**
+     * @brief Resets the user region (hardware, shells with the HBM strip): empties its HBM and
+     *        NoC ports, holds it in reset, releases. Kernels lose their state; the design stays
+     *        loaded. No-op on emulation and simulation.
+     * @throws std::runtime_error when the shell cannot reset the region or the ports did not drain.
+     */
+    void resetRegion();
+
+    /**
+     * @brief HBM ports (bit n = HBMn) whose NMU holds transactions that stopped moving, e.g.
+     *        behind a hung kernel. 0 on emulation, simulation and shells without the HBM strip.
+     */
+    uint64_t getStalledHbmPorts();
+
+    /**
      * @brief Finds the VRTBIN type from system map.
      */
     void findVrtbinType();
@@ -321,6 +335,16 @@ class Device {
      * @brief Gets the maximum frequency.
      */
     uint64_t getMaxFrequency() { return handle->getMaxFrequency(); }
+
+    /**
+     * @brief Resets the user region; see impl::Device::resetRegion().
+     */
+    void resetRegion() { handle->resetRegion(); }
+
+    /**
+     * @brief Stalled HBM ports; see impl::Device::getStalledHbmPorts().
+     */
+    uint64_t getStalledHbmPorts() { return handle->getStalledHbmPorts(); }
 
     /**
      * @brief Gets the platform.

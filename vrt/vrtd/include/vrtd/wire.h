@@ -121,6 +121,9 @@ enum vrtd_opcode {
 
     /** Set vrtd's in-memory shell/JTAG state for a device. */
     VRTD_REQ_SET_SHELL_STATE,
+
+    /** Query the user region's HBM strip state, or reset the user region. */
+    VRTD_REQ_REGION_OP,
 };
 
 /**
@@ -517,6 +520,8 @@ struct vrtd_resp_set_shell_state {
 enum vrtd_clock_region {
     VRTD_CLOCK_REGION_SERVICE = 0,
     VRTD_CLOCK_REGION_USER = 1,
+    /** The HBM boundary clock (user region side of the HBM strip), whichever wizard runs it. */
+    VRTD_CLOCK_REGION_BOUNDARY = 2,
 };
 
 enum vrtd_clock_op {
@@ -528,6 +533,35 @@ enum vrtd_clock_op {
      * ever running the user logic faster than it was timed for. */
     VRTD_CLOCK_OP_SET_ROUND_DOWN = 2,
 };
+
+enum vrtd_region_op {
+    /** Read the HBM strip's state (control, status, stalled ports). */
+    VRTD_REGION_OP_STATUS = 0,
+    /**
+     * Reset the user region: quiesce the HBM strip and the region's own NoC ports, hold the region
+     * in reset, release. Kernels lose their state; a loaded design stays loaded.
+     */
+    VRTD_REGION_OP_RESET = 1,
+};
+
+/**
+ * @brief Request a user region operation.
+ */
+struct vrtd_req_region_op {
+    uint32_t dev_number; ///< Device index (0-based).
+    uint8_t op;          ///< One of vrtd_region_op.
+} __attribute__((packed));
+
+/**
+ * @brief The HBM strip's registers after the operation (see docs/explanation/hbm-strip.rst).
+ *        All zero on a shell without a strip.
+ */
+struct vrtd_resp_region_op {
+    uint32_t ctrl;
+    uint32_t status;
+    uint32_t config;     ///< [31:24] register set: 1 or more has RGN_RST and the stall flags.
+    uint64_t stalled;    ///< HBM ports whose NMU holds transactions that stopped moving.
+} __attribute__((packed));
 
 /**
  * @brief Request a clock operation (get/set) for a region.

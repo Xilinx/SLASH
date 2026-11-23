@@ -24,6 +24,7 @@
 
 #include <errno.h>
 #include <stddef.h>
+#include <string.h>
 #include <syslog.h>
 #include <time.h>
 #include <unistd.h>
@@ -39,7 +40,7 @@
 
 static volatile uint32_t *hbm_strip_regs(const struct slash_bar_file *bar)
 {
-    if (bar == NULL || bar->map == NULL || bar->len < HBM_STRIP_REG_ID + sizeof(uint32_t)) {
+    if (bar == NULL || bar->map == NULL || bar->len < HBM_STRIP_REG_CONFIG + sizeof(uint32_t)) {
         return NULL;
     }
     return (volatile uint32_t *) bar->map;
@@ -114,12 +115,16 @@ int hbm_strip_quiesce(const struct slash_bar_file *bar, unsigned int timeout_ms)
             "(STATUS 0x%x); forcing", timeout_ms, (unsigned int) status);
     }
 
-    /* 2. The strip finishes what the NMUs hold, whatever the user region does. */
+    /* 2. The strip finishes what the NMUs hold, whatever the user region does; from register set
+     * 1 on, so do the guards of the user region's own NoC ports. */
     if (hbm_strip_ctrl(regs, HBM_STRIP_CTRL_BLOCK | HBM_STRIP_CTRL_FORCE) != 0) {
         return -1;
     }
-    bool drained = hbm_strip_wait(regs, HBM_STRIP_STATUS_HBM_DRAINED | HBM_STRIP_STATUS_FORCED,
-                                  timeout_ms, &status);
+    uint32_t mask = HBM_STRIP_STATUS_HBM_DRAINED | HBM_STRIP_STATUS_FORCED;
+    if (HBM_STRIP_CONFIG_REGSET(hbm_strip_r32(regs, HBM_STRIP_REG_CONFIG)) >= 1) {
+        mask |= HBM_STRIP_STATUS_REGION_DRAINED;
+    }
+    bool drained = hbm_strip_wait(regs, mask, timeout_ms, &status);
 
     /* 3. Reset the clock crossing and the boundary side; the strip stays forced. */
     if (hbm_strip_ctrl(regs, HBM_STRIP_CTRL_BLOCK | HBM_STRIP_CTRL_FORCE |
@@ -128,8 +133,10 @@ int hbm_strip_quiesce(const struct slash_bar_file *bar, unsigned int timeout_ms)
     }
     if (!drained) {
         LOG(LOG_ERR,
-            "hbm_strip: HBM NMUs not drained after %u ms under FORCE (STATUS 0x%x); the strip "
-            "stays forced", timeout_ms, (unsigned int) status);
+            "hbm_strip: NMUs not drained after %u ms under FORCE (STATUS 0x%x%s); the strip "
+            "stays forced", timeout_ms, (unsigned int) status,
+            (mask & HBM_STRIP_STATUS_REGION_DRAINED) && !(status & HBM_STRIP_STATUS_REGION_DRAINED)
+                ? ", the user region's own NoC ports are not empty" : "");
         errno = ETIMEDOUT;
         return -1;
     }
@@ -146,4 +153,56 @@ int hbm_strip_release(const struct slash_bar_file *bar)
         return -1;
     }
     return hbm_strip_ctrl(regs, 0);
+}
+
+int hbm_strip_read_status(const struct slash_bar_file *bar, struct hbm_strip_status *out)
+{
+    if (!hbm_strip_present(bar) || out == NULL) {
+        errno = ENODEV;
+        return -1;
+    }
+    volatile uint32_t *regs = hbm_strip_regs(bar);
+    out->ctrl = hbm_strip_r32(regs, HBM_STRIP_REG_CTRL);
+    out->status = hbm_strip_r32(regs, HBM_STRIP_REG_STATUS);
+    out->config = hbm_strip_r32(regs, HBM_STRIP_REG_CONFIG);
+    out->stalled = 0;
+    if (HBM_STRIP_CONFIG_REGSET(out->config) >= 1 &&
+        bar->len >= HBM_STRIP_REG_STALLED_HI + sizeof(uint32_t)) {
+        out->stalled = (uint64_t) hbm_strip_r32(regs, HBM_STRIP_REG_STALLED_LO) |
+                       (uint64_t) hbm_strip_r32(regs, HBM_STRIP_REG_STALLED_HI) << 32;
+    }
+    return 0;
+}
+
+int hbm_strip_region_reset(const struct slash_bar_file *bar, unsigned int timeout_ms)
+{
+    if (!hbm_strip_present(bar)) {
+        errno = ENODEV;
+        return -1;
+    }
+    volatile uint32_t *regs = hbm_strip_regs(bar);
+    if (HBM_STRIP_CONFIG_REGSET(hbm_strip_r32(regs, HBM_STRIP_REG_CONFIG)) < 1) {
+        LOG(LOG_NOTICE, "hbm_strip: this strip cannot reset the user region (no RGN_RST)");
+        errno = ENOTSUP;
+        return -1;
+    }
+    int quiesced = hbm_strip_quiesce(bar, timeout_ms);
+    int saved_errno = errno;
+
+    /* The region is reset either way: its kernels and NoC guards start empty. */
+    const uint32_t q = HBM_STRIP_CTRL_BLOCK | HBM_STRIP_CTRL_FORCE | HBM_STRIP_CTRL_FIFO_RST;
+    if (hbm_strip_ctrl(regs, q | HBM_STRIP_CTRL_RGN_RST) != 0) {
+        return -1;
+    }
+    usleep(HBM_STRIP_REGION_RESET_US);
+    if (hbm_strip_ctrl(regs, q) != 0) {
+        return -1;
+    }
+    usleep(HBM_STRIP_REGION_RESET_US);
+
+    if (quiesced != 0) {
+        errno = saved_errno;
+        return -1;
+    }
+    return hbm_strip_release(bar);
 }
