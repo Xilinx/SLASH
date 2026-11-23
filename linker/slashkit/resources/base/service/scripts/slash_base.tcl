@@ -4065,6 +4065,12 @@ proc create_root_design { parentCell } {
   # Restore current instance
   current_bd_instance $oldCurInst
 
+  # SLASH_DEFAULT_RM=lite: a small default user region (common/scripts/default_rm_lite.tcl).
+  if {[info exists ::env(SLASH_DEFAULT_RM)] && $::env(SLASH_DEFAULT_RM) eq "lite"} {
+    source [file normalize [file join [file dirname [file normalize [info script]]] .. .. common scripts default_rm_lite.tcl]]
+    slash_default_rm_lite [file normalize [info script]]
+  }
+
   validate_bd_design
   save_bd_design
 }
