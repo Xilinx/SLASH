@@ -112,6 +112,14 @@ def generate(n: int) -> str:
              "  input  wire ctrl_rstn")
     for name, d, w in AXIL:
         p.append(f"  {d:6s} wire {rng(w)}s_axil_{name}")
+    # To and from the user region (ctrl_clk levels / asynchronous): BLOCK and FORCE for the
+    # terminators of its own NoC ports, their drained, and the region reset.
+    p.append("  output wire user_block")
+    p.append("  output wire user_force")
+    p.append("  input  wire region_drained")
+    p.append('  (* X_INTERFACE_INFO = "xilinx.com:signal:reset:1.0 region_rst RST" *)\n'
+             '  (* X_INTERFACE_PARAMETER = "POLARITY ACTIVE_HIGH" *)\n'
+             "  output wire region_rst")
     for i in range(n):
         for name, d, w in S_PORTS:
             p.append(f"  {d:6s} wire {rng(w)}s{i:02d}_axi_{name}")
@@ -119,13 +127,17 @@ def generate(n: int) -> str:
             p.append(f"  {d:6s} wire {rng(w)}m{i:02d}_axi_{name}")
     o.append(",\n".join(p) + "\n);\n\n")
 
-    o.append(f"  wire c_block, c_force, c_fifo_rst;\n")
-    o.append(f"  wire [{n - 1}:0] st_u_drained, st_h_drained, st_h_forced;\n\n")
+    o.append(f"  wire c_block, c_force, c_fifo_rst, c_region_rst;\n")
+    o.append(f"  wire [{n - 1}:0] st_u_drained, st_h_drained, st_h_forced, st_h_stalled;\n")
+    o.append("  assign user_block = c_block;\n  assign user_force = c_force;\n"
+             "  assign region_rst = c_region_rst;\n\n")
     o.append(f"  hbm_strip_ctrl #(.N({n})) u_ctrl (\n    .c_clk(ctrl_clk), .c_rstn(ctrl_rstn),\n")
     o.append("".join(f"    .s_axil_{name}(s_axil_{name}),\n" for name, _, _ in AXIL))
     o.append("    .ctrl_block(c_block), .ctrl_force(c_force), .ctrl_fifo_rst(c_fifo_rst),\n"
+             "    .ctrl_region_rst(c_region_rst), .region_drained(region_drained),\n"
              "    .st_u_drained(st_u_drained), .st_h_drained(st_h_drained),\n"
-             "    .st_h_forced(st_h_forced), .h_locked(hbm_locked), .u_locked(bnd_locked));\n\n")
+             "    .st_h_forced(st_h_forced), .st_h_stalled(st_h_stalled),\n"
+             "    .h_locked(hbm_locked), .u_locked(bnd_locked));\n\n")
 
     for i in range(n):
         s, m = f"s{i:02d}_axi_", f"m{i:02d}_axi_"
@@ -140,7 +152,7 @@ def generate(n: int) -> str:
                  f".u_force(p{i}_u_force)", f".u_drained(st_u_drained[{i}])",
                  f".h_clk(hbm_clk)", f".h_rst(p{i}_h_rst)", f".h_fifo_rst(p{i}_h_fifo_rst)",
                  f".h_force(p{i}_h_force)", f".h_drained(st_h_drained[{i}])",
-                 f".h_forced(st_h_forced[{i}])"]
+                 f".h_forced(st_h_forced[{i}])", f".h_stalled(st_h_stalled[{i}])"]
         conns += [f".s_{name}({s}{name})" for name, _, _ in S_PORTS if name not in S_UNUSED]
         conns += [f".m_{name}({m}{name})" for name, _, _ in M_PORTS if name not in M_CONST]
         o.append(f"  hbm_strip_port #(.UAW(UAW)) u_port_{i:02d} (\n    "

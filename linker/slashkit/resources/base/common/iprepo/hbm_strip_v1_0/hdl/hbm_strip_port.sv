@@ -46,7 +46,8 @@
 // WRAP burst with an illegal length and a FIXED burst longer than 16 beats are sent as INCR. WLAST
 // from the user region is ignored.
 module hbm_strip_port #(
-  parameter int UAW = 40
+  parameter int UAW = 40,
+  parameter int STALL_W = 25          // 2^25 HBM clock cycles: about 75 ms at 450 MHz
 ) (
   // ---- boundary side ----
   input  logic           u_clk,
@@ -87,6 +88,7 @@ module hbm_strip_port #(
   input  logic           h_force,     // sync to h_clk
   output logic           h_drained,
   output logic           h_forced,
+  output logic           h_stalled,   // transactions in the NMU and no progress for 2^STALL_W cycles
 
   output logic           m_awvalid,
   input  logic           m_awready,
@@ -431,6 +433,19 @@ module hbm_strip_port #(
                    && !aw_load && !ar_load;
     end
   end
+
+  // ---- stall detection ----
+  // A port is stalled when the NMU holds transactions and none of AW, AR, B or R has moved for
+  // 2^STALL_W cycles: typically a user region that stopped taking its responses or stopped sending
+  // the write data it owes. Only registered copies of the NMU handshakes count, so the NMU ready
+  // pins get no extra load. Reported, never acted on: vrtd decides what to do with it.
+  logic [STALL_W:0] h_idle;
+  wire h_progress = aw_fire_q || ar_fire_q || b_beat || r_beat;
+  always_ff @(posedge h_clk) begin
+    if (h_rst || h_drained || h_progress) h_idle <= '0;
+    else if (!h_idle[STALL_W])            h_idle <= h_idle + 1'b1;
+  end
+  assign h_stalled = h_idle[STALL_W];
 
   // synthesis translate_off
   always @(posedge h_clk) begin

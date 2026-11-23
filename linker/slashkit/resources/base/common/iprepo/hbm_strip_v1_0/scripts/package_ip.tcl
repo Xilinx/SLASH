@@ -12,7 +12,7 @@ ipx::package_project -root_dir $ipdir -vendor amd.com -library slash -taxonomy /
 set c [ipx::current_core]
 set_property name hbm_strip $c
 set_property version 1.0 $c
-set_property core_revision 8 $c
+set_property core_revision 9 $c
 set_property display_name {HBM strip} $c
 set_property description {Static strip between the SLASH user region and the HBM NMUs: 256-bit AXI4 boundary on a scalable boundary clock, LUTRAM clock crossing, 256-bit NMU side on a fixed HBM clock, quiesce and terminate.} $c
 set_property supported_families {versal Production} $c

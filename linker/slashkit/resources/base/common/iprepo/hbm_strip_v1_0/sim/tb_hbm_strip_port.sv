@@ -24,7 +24,7 @@
 //
 //   +U_PS=<ps>      boundary clock period (default 2500 = 400 MHz)
 //   +H_PS=<ps>      HBM clock period (default 2222 = 450 MHz)
-//   +TEST=<name>    data | bw_rd | bw_wr | bw_mix | force | swap | noforce | unlock | block
+//   +TEST=<name>    data | bw_rd | bw_wr | bw_mix | force | swap | noforce | unlock | block | stall
 //   +N=<n>          transactions per phase (data test)
 //   +SEED=<n>
 //   +NMU_BUSY=<pct> percentage of cycles the NMU model holds its readies low (data test)
@@ -57,6 +57,7 @@ module tb_hbm_strip_port;
 
   // ------------------------------------------------------------------ DUT
   logic u_rst, u_block, u_force, h_rst, h_fifo_rst, h_force, u_drained, h_drained, h_forced;
+  logic h_stalled;
 
   logic           s_awvalid, s_awready, s_wvalid, s_wready, s_bvalid, s_bready;
   logic           s_arvalid, s_arready, s_rvalid, s_rready, s_rlast;
@@ -106,7 +107,7 @@ module tb_hbm_strip_port;
     .m_axi_araddr(b_araddr), .m_axi_arlen(b_arlen), .m_axi_arsize(b_arsize), .m_axi_arburst(b_arburst),
     .m_axi_arvalid(b_arvalid), .m_axi_arready(b_arready),
     .m_axi_rdata(b_rdata), .m_axi_rresp(b_rresp), .m_axi_rlast(b_rlast), .m_axi_rvalid(b_rvalid), .m_axi_rready(b_rready));
-  hbm_strip_port #(.UAW(UAW)) dut (
+  hbm_strip_port #(.UAW(UAW), .STALL_W(12)) dut (
     .s_awvalid(b_awvalid), .s_awready(b_awready), .s_awaddr(b_awaddr), .s_awlen(b_awlen),
     .s_awsize(b_awsize), .s_awburst(b_awburst),
     .s_wvalid(b_wvalid), .s_wready(b_wready), .s_wdata(b_wdata), .s_wstrb(b_wstrb),
@@ -116,7 +117,7 @@ module tb_hbm_strip_port;
     .s_rvalid(b_rvalid), .s_rready(b_rready), .s_rdata(b_rdata), .s_rresp(b_rresp), .s_rlast(b_rlast),
     .*);
 `else
-  hbm_strip_port #(.UAW(UAW)) dut (.*);
+  hbm_strip_port #(.UAW(UAW), .STALL_W(12)) dut (.*);
 `endif
 
   // ------------------------------------------------------------------ NMU model (256-bit slave)
@@ -340,8 +341,9 @@ module tb_hbm_strip_port;
   // R: check against ref_mem
   int urb = 0;
   bit r_check = 1;
+  bit hold_r = 0;               // stall test: the user region stops taking R
   always @(posedge u_clk) begin
-    s_rready <= !u_rstn ? 0 : (master_full_rate || $urandom_range(0, 3) != 0);
+    s_rready <= !u_rstn ? 0 : (!hold_r && (master_full_rate || $urandom_range(0, 3) != 0));
     if (u_rstn && s_rvalid && s_rready && !garbage) begin
       automatic ubst_t b;
       automatic longint a, base;
@@ -419,7 +421,35 @@ module tb_hbm_strip_port;
     disable w;
   endtask
 
+  // A port must never report a stall in a test that does not cause one.
+  bit stall_expected = 0;
+  bit stall_reported = 0;
+  always @(posedge h_clk) begin
+    if (h_stalled && !stall_expected && !stall_reported) begin
+      stall_reported = 1; errors++; $error("port reported a stall");
+    end
+  end
+
   // ------------------------------------------------------------------ tests
+  task automatic test_stall();
+    longint base = 64'h40_0000_0000;
+    $display("[%0t] stall: the user region stops taking R", $time);
+    stall_expected = 1;
+    hold_r = 1;
+    for (int i = 0; i < N; i++) uar_q.push_back(rand_burst(base, 1 << 20, 1));
+    fork : s
+      begin while (!h_stalled) @(posedge h_clk); end
+      begin repeat (200000) @(posedge h_clk); errors++; $error("never reported a stall"); end
+    join_any
+    disable s;
+    $display("[%0t] stalled with %0d reads in the NMU", $time, dut.h_ar_out);
+    hold_r = 0;
+    repeat (100) @(posedge h_clk);
+    if (h_stalled) begin errors++; $error("still stalled after R moved again"); end
+    wait_idle(4000);
+    stall_expected = 0;
+  endtask
+
   task automatic test_data();
     longint base = 64'h40_0000_0000;
     $display("[%0t] data: %0d writes (full-size and narrow), then %0d reads", $time, N, N);
@@ -627,6 +657,7 @@ module tb_hbm_strip_port;
       "noforce": test_noforce();
       "unlock": test_unlock();
       "block":  test_block();
+      "stall":  test_stall();
       default:  $fatal(1, "unknown TEST %s", TEST);
     endcase
     if (TEST != "bw_rd" && TEST != "bw_wr" && TEST != "bw_mix") begin
