@@ -528,17 +528,33 @@ def _hbm_instances(config: LinkerConfiguration) -> list[str]:
     )
 
 
+def static_has_hbm_strip(shell_type: ShellType) -> bool:
+    """
+    True when the installed static shell of @p shell_type has the HBM strip: its default RM's
+    block design ends every HBM port in hbm_strip_bnd. Only then is static_region_clk the scalable
+    boundary clock (BoundaryClockFrequency, HBM placement next to the strip).
+    """
+    package = ("slashkit.resources.static_shell_compute.slash_base"
+               if shell_type == ShellType.COMPUTE else "slashkit.resources.static_shell.slash_base")
+    try:
+        bd = resources.files(package).joinpath("slash_base.bd")
+        return "amd.com:slash:hbm_strip_bnd" in bd.read_text(encoding="utf-8", errors="replace")
+    except (ModuleNotFoundError, FileNotFoundError, OSError):
+        return False
+
+
 def _generate_floorplan_xdc(config: LinkerConfiguration) -> Optional[Path]:
     # [floorplan] pins become one child pblock of pblock_slash per used SLR,
-    # holding the pinned kernel cells. In the compute shell the HBM-facing
-    # logic is also kept in SLR2. None when there is nothing to constrain.
+    # holding the pinned kernel cells. On a shell with the HBM strip the
+    # HBM-facing logic is also kept in SLR2, next to the strip. None when
+    # there is nothing to constrain.
     slr_by_inst = {
         inst.name: inst.params["slr"]
         for inst in config.kernel_instances
         if "slr" in inst.params
     }
     hbm_insts = (_hbm_instances(config)
-                 if config.shell_type == ShellType.COMPUTE else [])
+                 if static_has_hbm_strip(config.shell_type) else [])
     if not slr_by_inst and not hbm_insts:
         return None
     text = ""

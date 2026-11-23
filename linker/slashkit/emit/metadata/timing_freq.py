@@ -296,7 +296,7 @@ HBM_FULL_BANDWIDTH_BOUNDARY_HZ = 400_000_000
 
 
 def apply_boundary_clock_cap(*, system_map_path: Path, clock_slack_path: Path) -> Optional[int]:
-    """Record the HBM boundary clock frequency the RM achieved (compute shell).
+    """Record the HBM boundary clock frequency the RM achieved (a shell with the HBM strip).
 
     The RM is implemented against the shell's nominal boundary period, so the recorded frequency is
     that nominal frequency, lowered when the boundary clock has negative slack. VRT programs the

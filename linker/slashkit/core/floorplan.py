@@ -201,7 +201,7 @@ def floorplan_xdc(shell: str, slr_by_inst: Dict[str, int]) -> str:
 
 def hbm_slr_xdc(hbm_insts: Iterable[str], pinned: Iterable[str] = ()) -> str:
     """
-    Compute shell: keep the logic behind every HBM port in SLR2, where the HBM NMUs and the static
+    A shell with the HBM strip: keep the logic behind every HBM port in SLR2, where the HBM NMUs and the static
     HBM strip are. Each port's user-side interconnect (the linker's hbm_sc_* cells) and the
     kernels that use HBM are assigned to SLR2; a kernel the [floorplan] section pins elsewhere
     keeps its pin. Without this the placer's SLR partitioning can put the logic behind many ports
@@ -215,13 +215,13 @@ def hbm_slr_xdc(hbm_insts: Iterable[str], pinned: Iterable[str] = ()) -> str:
             + hbm_bnd_pblock_xdc("top_i/slash/hbm_sc_*_bnd"))
 
 
-# The rows of pblock_slash right under the compute shell's HBM strip band (SLICE_X16Y860 and up).
+# The rows of pblock_slash right under the HBM strip band (SLICE_X16Y860 and up), the same in both shells.
 HBM_BND_RANGE = "SLICE_X28Y820:SLICE_X351Y859"
 
 
 def hbm_bnd_pblock_xdc(cells: str) -> str:
     """
-    Compute shell: keep the RM side of the HBM boundary (one hbm_strip_bnd per port) in the rows
+    A shell with the HBM strip: keep the RM side of the HBM boundary (one hbm_strip_bnd per port) in the rows
     of pblock_slash right under the strip band. Every boundary signal runs flop to flop between
     these cells and the strip's boundary registers, so the distance between the two is what the
     boundary clock has to cover. The shell's own constraints hold the default RM's copy of this

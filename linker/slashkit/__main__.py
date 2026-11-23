@@ -27,6 +27,7 @@ import time
 
 from slashkit.emit.hw.tcl_gen import generate_tcl
 from slashkit.emit.hw.project_gen import (
+    static_has_hbm_strip,
     build_service_layer_rm,
     build_slash_rm,
     generate_util_report,
@@ -42,6 +43,7 @@ from slashkit.emit.metadata.timing_freq import (
     apply_boundary_clock_cap,
     apply_timing_frequency_cap,
 )
+from slashkit.emit.metadata.timing_paths import report_failing_paths
 from slashkit.core.command_config import (
     LinkerConfiguration,
     Platform,
@@ -163,14 +165,20 @@ def link(config: LinkerConfiguration) -> None:
             config.build_dir / "slash_rm" /
             f"clock_slack_{config.project_name}.txt"
         )
+        # Where the module missed timing, if it did: the user's kernels or the linker's logic.
+        report_failing_paths(
+            config.build_dir / "slash_rm" /
+            f"failing_paths_{config.project_name}.txt",
+            [inst.name for inst in config.kernel_instances],
+        )
         apply_timing_frequency_cap(
             project_name=config.project_name,
             system_map_path=config.build_dir / "system_map.xml",
             timing_report=timing_report,
             clock_slack_path=clock_slack,
         )
-        # Compute shell: static_region_clk is the scalable HBM boundary clock.
-        if config.shell_type == ShellType.COMPUTE:
+        # A shell with the HBM strip: static_region_clk is the scalable HBM boundary clock.
+        if static_has_hbm_strip(config.shell_type):
             apply_boundary_clock_cap(
                 system_map_path=config.build_dir / "system_map.xml",
                 clock_slack_path=clock_slack,

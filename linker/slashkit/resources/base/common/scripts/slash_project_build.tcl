@@ -233,6 +233,43 @@ launch_runs impl_1 -jobs $jobs
 wait_on_run impl_1
 open_run impl_1
 
+# A module that misses timing by a little gets one more try before the linker settles for a lower
+# clock: post-route physical optimisation, which often recovers the last few hundred picoseconds,
+# and a hold fix. Only the module's own cells change (the static region is locked); the routed
+# checkpoint is rewritten so that pr_verify and the probes see the improved design. Further than
+# timing_retry_limit_ns away, a retry would not close the gap and only costs time.
+set timing_retry_limit_ns -0.5
+set routed_dcp_run [file join $rm_work_dir "${slash_proj_name}.runs" "impl_1" "top_wrapper_routed.dcp"]
+proc _slash_worst {kind} {
+    set path [get_timing_paths -quiet -$kind -max_paths 1 -nworst 1]
+    if {$path eq ""} { return 0.0 }
+    return [get_property SLACK $path]
+}
+set wns [_slash_worst setup]
+set whs [_slash_worst hold]
+if {($wns < 0 && $wns >= $timing_retry_limit_ns) || $whs < 0} {
+    puts "TIMING_RETRY: WNS $wns ns, WHS $whs ns: post-route phys_opt_design"
+    phys_opt_design -directive AggressiveExplore
+    if {[_slash_worst hold] < 0} {
+        route_design -directive Explore
+    }
+    puts "TIMING_RETRY: now WNS [_slash_worst setup] ns, WHS [_slash_worst hold] ns"
+    write_checkpoint -force $routed_dcp_run
+} elseif {$wns < 0} {
+    puts "TIMING_RETRY: WNS $wns ns is beyond $timing_retry_limit_ns ns, no retry"
+}
+
+# The failing setup paths, for the linker to tell the user which of them are in their kernels and
+# which in the logic the linker added: "<clock> <slack_ns> <startpoint pin> <endpoint pin>" per
+# line, at most 1000.
+set failing_paths_file [file join $rm_work_dir "failing_paths_${proj_name}.txt"]
+set failing_fh [open $failing_paths_file w]
+foreach path [get_timing_paths -quiet -setup -max_paths 1000 -nworst 1 -slack_lesser_than 0] {
+    set clk [get_property ENDPOINT_CLOCK $path]
+    puts $failing_fh "$clk [get_property SLACK $path] [get_property STARTPOINT_PIN $path] [get_property ENDPOINT_PIN $path]"
+}
+close $failing_fh
+
 report_timing_summary -delay_type min_max -check_timing_verbose -max_paths 1 -input_pins -routable_nets -file $timing_report_file
 
 # Worst setup slack of each clock that enters the RM, for the linker's per-clock frequency cap:
