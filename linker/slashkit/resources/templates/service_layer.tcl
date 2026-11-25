@@ -1204,7 +1204,9 @@ set_property APERTURES {{0x208_0000_0000 32G}} [get_bd_intf_ports S_VIRT_03]
   # resets both ports' GTs at once, before either far end transmits, and the
   # receivers do not train.
   {% if sl_window_anchor_enabled|default(false) %}
-  {% set sl_anchor_width = [sl_qsfp_blocks|default([])|length, 1]|max %}
+  {# At least 2 bits: xlslice takes DIN_WIDTH 2 and up, so one DCMAC (eth_0 or
+     eth_1 alone, or eth_2 / eth_3 alone) would not validate with 1. #}
+  {% set sl_anchor_width = [sl_qsfp_blocks|default([])|length, 2]|max %}
   create_bd_cell -type ip -vlnv xilinx.com:ip:axi_gpio:2.0 {{ sl_window_anchor_name }}
   set_property -dict [list \
     CONFIG.C_ALL_OUTPUTS  {1} \
