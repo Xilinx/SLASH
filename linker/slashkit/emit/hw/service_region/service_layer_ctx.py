@@ -79,22 +79,112 @@ class NetworkSpecView:
     enabled_eth: Set[int]
 
 
+#! QSFP cages of the V80 and the DCMAC port that serves each one.
+#!
+#!   eth_0  QSFP0  DCMAC0 (DCMAC_X1Y1, qsfp_0_n_1)  GTM_QUAD_X1Y7
+#!   eth_1  QSFP1  DCMAC0                           GTM_QUAD_X1Y8
+#!   eth_2  QSFP2  DCMAC1 (DCMAC_X0Y2, qsfp_2_n_3)  GTM_QUAD_X0Y10
+#!   eth_3  QSFP3  DCMAC1                           GTM_QUAD_X0Y9
+#!
+#! A DCMAC serves its second cage (eth_1, eth_3) only in dual mode, where the
+#! Versal-DCMAC hierarchy runs both 200GAUI-4 ports, 0 and 2. Dual mode is
+#! selected when the odd cage is enabled; a DCMAC with only its even cage
+#! enabled stays single-port, as before. The DCMAC IP assigns the ports of
+#! DCMAC_X0Y2 in dual mode as port 0 -> GTM_QUAD_X0Y9 (QSFP3) and port 2 ->
+#! GTM_QUAD_X0Y10 (QSFP2), so eth_2 moves from port 0 to port 2 when eth_3 is
+#! enabled as well. On the NoC nothing moves: eth_N always uses stream pair 2N
+#! (dcmac_axis_noc_<2N> / dummy_noc_<2N>).
+ETH_PORTS = (0, 1, 2, 3)
+_ETH_QUAD = {0: "GTM_QUAD_X1Y7", 1: "GTM_QUAD_X1Y8",
+             2: "GTM_QUAD_X0Y10", 3: "GTM_QUAD_X0Y9"}
+_DCMAC_HIER = {0: "qsfp_0_n_1", 1: "qsfp_2_n_3"}
+
+
+@dataclass(frozen=True)
+class EthPort:
+    """Where one enabled eth_<idx> lives in the service layer."""
+    eth: int          # eth_<eth> = QSFP<eth>
+    dcmac: int        # 0 or 1
+    hier: str         # Versal-DCMAC hierarchy in the service layer
+    dual: bool        # its DCMAC runs both ports
+    side: int         # 0: port 0 (S/M_AXIS_0, qsfp_gt0); 1: port 2 (S/M_AXIS_1, qsfp_gt1)
+    quad: str         # GT quad site of the cage
+    noc_slot: int     # NoC stream pair (dummy_noc_<n>, dummy_noc_m_<n>)
+
+    @property
+    def dcmac_port(self) -> int:
+        return 2 * self.side
+
+    @property
+    def gt_intf(self) -> str:
+        return f"qsfp_gt{self.side}"
+
+    @property
+    def gtwiz(self) -> str:
+        return f"gtwiz_versal_{self.side}"
+
+
+def _enabled_eth(net) -> Set[int]:
+    enabled = set(getattr(net, "enabled_eth", set()) or ())
+    bad = sorted(i for i in enabled if i not in ETH_PORTS)
+    if bad:
+        raise ValueError(
+            f"[network] eth_{bad[0]}: the V80 has QSFP cages eth_0 to eth_3 only")
+    return enabled
+
+
+def eth_ports(net) -> List[EthPort]:
+    """The enabled QSFP cages and the DCMAC port behind each, by eth index."""
+    enabled = _enabled_eth(net)
+    ports: List[EthPort] = []
+    for eth in sorted(enabled):
+        dcmac = eth // 2
+        dual = (2 * dcmac + 1) in enabled
+        if dcmac == 0:
+            side = eth  # eth_0 port 0, eth_1 port 2
+        elif dual:
+            side = 0 if eth == 3 else 1
+        else:
+            side = 0
+        ports.append(EthPort(eth=eth, dcmac=dcmac, hier=_DCMAC_HIER[dcmac],
+                             dual=dual, side=side, quad=_ETH_QUAD[eth],
+                             noc_slot=2 * eth))
+    return ports
+
+
 def build_service_layer_context(net) -> dict:
     """
-    Map enabled eth_* to DCMAC enables:
-      qsfp_0_n_1 -> DCMAC0 ⇔ eth_0
-      qsfp_2_n_3 -> DCMAC1 ⇔ eth_2
-    Dual-QSFP knobs remain 0 for now.
+    DCMAC enables and modes, and the QSFP boundary ports of each DCMAC:
+      DCMAC0 (qsfp_0_n_1) <- eth_0 / eth_1, dual when eth_1 is enabled
+      DCMAC1 (qsfp_2_n_3) <- eth_2 / eth_3, dual when eth_3 is enabled
     """
-    enabled = getattr(net, "enabled_eth", set())
-    dc0 = 1 if 0 in enabled else 0
-    dc1 = 1 if 2 in enabled else 0
+    ports = eth_ports(net)
+    dc = {d: [p for p in ports if p.dcmac == d] for d in (0, 1)}
+    dual = {d: int(any(p.dual for p in dc[d])) for d in (0, 1)}
+
+    # Boundary GT ports per enabled DCMAC: every port of the DCMAC hierarchy,
+    # including the idle even port of a dual DCMAC whose even cage is not
+    # enabled (the hierarchy has the GT interface either way).
+    gt_ports: List[dict] = []
+    for d in (0, 1):
+        if not dc[d]:
+            continue
+        sides = (0, 1) if dual[d] else (0,)
+        for side in sides:
+            if d == 0:
+                eth = side
+            else:
+                eth = (3 if side == 0 else 2) if dual[d] else 2
+            gt_ports.append({"hier": _DCMAC_HIER[d], "intf": f"qsfp_gt{side}",
+                             "port": f"qsfp{eth}_4x"})
+
     return {
-        "needs_dcmac": (dc0 == 1 or dc1 == 1),
-        "dc_enable_0": dc0,
-        "dc_enable_1": dc1,
-        "dual_qsfp_0": 0,
-        "dual_qsfp_1": 0,
+        "needs_dcmac": bool(ports),
+        "dc_enable_0": int(bool(dc[0])),
+        "dc_enable_1": int(bool(dc[1])),
+        "dual_qsfp_0": dual[0],
+        "dual_qsfp_1": dual[1],
+        "sl_qsfp_gt_ports": gt_ports,
     }
 
 
@@ -117,19 +207,14 @@ def build_service_axilite_ctx(net) -> Dict[str, Any]:
       - NUM_MI:   # of enabled DCMAC hier blocks (qsfp_0_n_1, qsfp_2_n_3)
       - MI targets: <qsfp_x>/s_axi
 
-    We map eth_0 -> qsfp_0_n_1, eth_2 -> qsfp_2_n_3 (as per your convention).
+    eth_0 / eth_1 -> qsfp_0_n_1, eth_2 / eth_3 -> qsfp_2_n_3 (one block per DCMAC).
     """
-    enabled = getattr(net, "enabled_eth", set())
-
     qsfp_blocks: list[str] = []
     mi_targets: list[str] = []
 
-    if 0 in enabled:
-        qsfp_blocks.append("qsfp_0_n_1")
-        mi_targets.append("qsfp_0_n_1/s_axi")
-    if 2 in enabled:
-        qsfp_blocks.append("qsfp_2_n_3")
-        mi_targets.append("qsfp_2_n_3/s_axi")
+    for hier in sorted({p.hier for p in eth_ports(net)}):
+        qsfp_blocks.append(hier)
+        mi_targets.append(f"{hier}/s_axi")
 
     # The service-layer RP has the same NoC aperture problem as the slash RP
     # (issue 228): the static shell declares a constant 128 MiB at
@@ -187,35 +272,26 @@ def build_service_noc_axis_ctx(net) -> Dict[str, Any]:
     """
     Build AXIS links between qsfp_* and dummy NoC endpoints inside 'service_layer'.
 
-    Mapping (even indices only):
-      - eth_0 -> qsfp_0_n_1 uses X = 0
-      - eth_2 -> qsfp_2_n_3 uses X = 4
+    eth_N uses NoC stream pair X = 2N, whatever DCMAC port serves it (eth_ports):
+      Fabric -> MAC:  dummy_noc_X/M00_AXIS  -> <hier>/S_AXIS_<side>
+      MAC -> Fabric:  <hier>/M_AXIS_<side>  -> dummy_noc_m_X/S00_AXIS
 
-    Connections:
-      Fabric -> MAC:  dummy_noc_X/M00_AXIS  -> qsfp_*/S_AXIS_0
-      MAC -> Fabric:  qsfp_*/M_AXIS_0       -> dummy_noc_m_X/S00_AXIS
+    dummy_noc_1..3 and 5..7 have their M00_AXIS tready tied to 1 unless a
+    link uses them (sl_noc_tready_tie_slots), as the service layer always did.
     """
-    enabled = getattr(net, "enabled_eth", set())
     links: List[dict] = []
+    used: Set[int] = set()
 
-    if 0 in enabled:
+    for p in eth_ports(net):
         links.append({  # fabric -> MAC
-            "src_pin": "dummy_noc_0/M00_AXIS",
-            "dst_pin": "qsfp_0_n_1/S_AXIS_0",
+            "src_pin": f"dummy_noc_{p.noc_slot}/M00_AXIS",
+            "dst_pin": f"{p.hier}/S_AXIS_{p.side}",
         })
         links.append({  # MAC -> fabric
-            "src_pin": "qsfp_0_n_1/M_AXIS_0",
-            "dst_pin": "dummy_noc_m_0/S00_AXIS",
+            "src_pin": f"{p.hier}/M_AXIS_{p.side}",
+            "dst_pin": f"dummy_noc_m_{p.noc_slot}/S00_AXIS",
         })
+        used.add(p.noc_slot)
 
-    if 2 in enabled:
-        links.append({
-            "src_pin": "dummy_noc_4/M00_AXIS",
-            "dst_pin": "qsfp_2_n_3/S_AXIS_0",
-        })
-        links.append({
-            "src_pin": "qsfp_2_n_3/M_AXIS_0",
-            "dst_pin": "dummy_noc_m_4/S00_AXIS",
-        })
-
-    return {"sl_axis_noc_links": links}
+    tie = [i for i in (1, 2, 3, 5, 6, 7) if i not in used]
+    return {"sl_axis_noc_links": links, "sl_noc_tready_tie_slots": tie}

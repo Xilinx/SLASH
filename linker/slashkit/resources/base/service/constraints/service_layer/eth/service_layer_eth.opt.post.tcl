@@ -21,21 +21,42 @@
 set_property -quiet -dict { PACKAGE_PIN AR51 } [get_ports -quiet {qsfp0_322mhz_clk_p}]
 set_property -quiet -dict { PACKAGE_PIN AL17 } [get_ports -quiet {qsfp2_322mhz_clk_p}]
 
-# GT quads of the QSFP0 and QSFP2 cages:
+# GT quads of the QSFP cages (service_layer_ctx.ETH_PORTS):
 #
-#   DCMAC0 (DCMAC_X1Y1)  GTM_QUAD_X1Y7   QSFP0      (GTM_QUAD_X1Y8   QSFP1)
-#   DCMAC1 (DCMAC_X0Y2)  GTM_QUAD_X0Y10  QSFP2      (GTM_QUAD_X0Y9   QSFP3)
+#   DCMAC0 (DCMAC_X1Y1)  qsfp_0_n_1  gtwiz_versal_0  GTM_QUAD_X1Y7   QSFP0
+#                                    gtwiz_versal_1  GTM_QUAD_X1Y8   QSFP1  (dual only)
+#   DCMAC1 (DCMAC_X0Y2)  qsfp_2_n_3  single: gtwiz_versal_0  GTM_QUAD_X0Y10  QSFP2
+#                                    dual:   gtwiz_versal_0  GTM_QUAD_X0Y9   QSFP3
+#                                            gtwiz_versal_1  GTM_QUAD_X0Y10  QSFP2
 #
 # CONFIG.DCMAC_LOCATION_C0 only places the DCMAC hard block. Left to the
 # placer, QSFP2's quad lands on GTM_QUAD_X0Y9, which is wired to the QSFP3
-# cage, and QSFP2 has no link.
-foreach {q loc} {qsfp_0_n_1 GTM_QUAD_X1Y7 qsfp_2_n_3 GTM_QUAD_X0Y10} {
-    set c [get_cells -quiet top_i/service_layer/$q/gt_wrapper/gtwiz_versal_0/inst/intf_quad_map_inst/quad_top_inst/gt_quad_base_0_inst/inst/quad_inst]
-    if {[llength $c] != 1} {
-        error "service_layer_eth.opt.post: GT quad of $q not found"
+# cage, and QSFP2 has no link. A DCMAC is in dual mode when its hierarchy has
+# the second GT wizard; a hierarchy the design does not use is not there.
+proc service_layer_eth_quad {q g} {
+    return [get_cells -quiet top_i/service_layer/$q/gt_wrapper/gtwiz_versal_$g/inst/intf_quad_map_inst/quad_top_inst/gt_quad_base_0_inst/inst/quad_inst]
+}
+set service_layer_eth_dcmacs {}
+set service_layer_eth_dual 0
+foreach {q dc single dual} {
+    qsfp_0_n_1 0 {0 GTM_QUAD_X1Y7}  {0 GTM_QUAD_X1Y7 1 GTM_QUAD_X1Y8}
+    qsfp_2_n_3 1 {0 GTM_QUAD_X0Y10} {0 GTM_QUAD_X0Y9 1 GTM_QUAD_X0Y10}
+} {
+    if {[llength [get_cells -quiet top_i/service_layer/$q]] == 0} continue
+    set is_dual [expr {[llength [service_layer_eth_quad $q 1]] == 1}]
+    lappend service_layer_eth_dcmacs $q $dc $is_dual
+    if {$is_dual} { set service_layer_eth_dual 1 }
+    foreach {g loc} [expr {$is_dual ? $dual : $single}] {
+        set c [service_layer_eth_quad $q $g]
+        if {[llength $c] != 1} {
+            error "service_layer_eth.opt.post: GT quad $g of $q not found"
+        }
+        set_property LOC $loc $c
+        puts "service_layer_eth.opt.post: LOC $loc on $c"
     }
-    set_property LOC $loc $c
-    puts "service_layer_eth.opt.post: LOC $loc on $c"
+}
+if {[llength $service_layer_eth_dcmacs] == 0} {
+    error "service_layer_eth.opt.post: no DCMAC hierarchy (qsfp_0_n_1, qsfp_2_n_3) in the service layer"
 }
 
 # The static shell defines no clock on the QSFP reference clock inputs. Without
@@ -65,8 +86,9 @@ foreach port {qsfp0_322mhz_clk_p qsfp2_322mhz_clk_p} {
 # exception to the pins it means.
 set rst_pins [get_pins -quiet -of_objects [get_cells -quiet -hierarchical -filter {REF_NAME == DCMAC && NAME =~ top_i/service_layer/*}] \
     -filter {REF_PIN_NAME == RX_CORE_RESET || REF_PIN_NAME == TX_CORE_RESET}]
-if {[llength $rst_pins] != 4} {
-    error "service_layer_eth.opt.post: expected the RX/TX_CORE_RESET pins of 2 DCMACs, found [llength $rst_pins]"
+set n_dcmac [expr {[llength $service_layer_eth_dcmacs] / 3}]
+if {[llength $rst_pins] != 2 * $n_dcmac} {
+    error "service_layer_eth.opt.post: expected the RX/TX_CORE_RESET pins of $n_dcmac DCMACs, found [llength $rst_pins]"
 }
 set_false_path -to $rst_pins
 puts "service_layer_eth.opt.post: set_false_path to [llength $rst_pins] DCMAC core reset pins"
@@ -116,23 +138,34 @@ if {[llength $b] != 1 || $s eq ""} {
 set_property LOC $s $b
 puts "service_layer_eth.opt.post: LOC $s on $b"
 
-foreach {q dc pb crs} {
-    qsfp_0_n_1 0 pblock_eth_dcmac0
-    {X6Y5 X6Y6 X7Y5 X7Y6 X8Y5 X8Y6 X9Y5 X9Y6 X10Y5 X10Y6 X11Y5 X11Y6}
-    qsfp_2_n_3 1 pblock_eth_dcmac1
-    {X0Y6 X0Y7 X1Y5 X1Y6 X2Y5 X2Y6 X3Y5 X3Y6 X4Y5 X5Y5}
-} {
+# Both ports of a dual DCMAC: eight clocks to a half column, as route_design
+# asked for when both ports of DCMAC1 were placed (Route 35-4647).
+if {$service_layer_eth_dual} {
+    set_param place.adv.maxNumClocksInHalfColumn 8
+    set_param place.adv.enforceMaxNumClocksInHalfColumn 1
+}
+
+array set service_layer_eth_crs {
+    0 {X6Y5 X6Y6 X7Y5 X7Y6 X8Y5 X8Y6 X9Y5 X9Y6 X10Y5 X10Y6 X11Y5 X11Y6}
+    1 {X0Y6 X0Y7 X1Y5 X1Y6 X2Y5 X2Y6 X3Y5 X3Y6 X4Y5 X5Y5}
+}
+foreach {q dc is_dual} $service_layer_eth_dcmacs {
     set h top_i/service_layer/$q
-    set cells [get_cells -quiet [list $h/dcmac_wrapper/seg_to_axis_0 $h/dcmac_wrapper/axis_to_seg_0 \
-        $h/datapath_rx_$dc $h/datapath_tx_$dc]]
-    if {[llength $cells] != 4} {
-        error "service_layer_eth.opt.post: $q: expected 4 DCMAC fabric cells, found: $cells"
+    set names [list $h/dcmac_wrapper/seg_to_axis_0 $h/dcmac_wrapper/axis_to_seg_0 \
+        $h/datapath_rx_$dc $h/datapath_tx_$dc]
+    if {$is_dual} {
+        lappend names $h/dcmac_wrapper/seg_to_axis_1 $h/dcmac_wrapper/axis_to_seg_1 \
+            $h/datapath_rx_${dc}_1 $h/datapath_tx_${dc}_1
+    }
+    set cells [get_cells -quiet $names]
+    if {[llength $cells] != [llength $names]} {
+        error "service_layer_eth.opt.post: $q: expected [llength $names] DCMAC fabric cells, found: $cells"
     }
     set parent [get_pblocks pblock_service_layer]
-    set p [create_pblock $pb]
+    set p [create_pblock pblock_eth_dcmac$dc]
     set_property PARENT $parent $p
     set_property IS_SOFT FALSE $p
-    resize_pblock $p -add [service_layer_eth_sites_in_pblock $crs $parent]
+    resize_pblock $p -add [service_layer_eth_sites_in_pblock $service_layer_eth_crs($dc) $parent]
     add_cells_to_pblock $p $cells
-    puts "service_layer_eth.opt.post: $pb [get_property GRID_RANGES $p]"
+    puts "service_layer_eth.opt.post: pblock_eth_dcmac$dc [get_property GRID_RANGES $p]"
 }

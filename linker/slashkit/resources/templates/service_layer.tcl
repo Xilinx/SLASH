@@ -1113,13 +1113,13 @@ set_property APERTURES {{0x208_0000_0000 32G}} [get_bd_intf_ports S_VIRT_03]
   [get_bd_pins axi4_full_passthrough_4/aresetn] \
   [get_bd_pins axi_register_slice_8/aresetn]
 
+  # NoC stream pairs no QSFP uses drain into a constant tready; eth_1 and
+  # eth_3 take pairs 2 and 6 (service_layer_ctx.build_service_noc_axis_ctx).
   connect_bd_net -net xlconstant_0_dout  [get_bd_pins xlconstant_0/dout] \
-  [get_bd_pins dummy_noc_1/M00_AXIS_tready] \
-  [get_bd_pins dummy_noc_2/M00_AXIS_tready] \
-  [get_bd_pins dummy_noc_3/M00_AXIS_tready] \
-  [get_bd_pins dummy_noc_5/M00_AXIS_tready] \
-  [get_bd_pins dummy_noc_6/M00_AXIS_tready] \
-  [get_bd_pins dummy_noc_7/M00_AXIS_tready]
+{% for i in sl_noc_tready_tie_slots %}
+  [get_bd_pins dummy_noc_{{ i }}/M00_AXIS_tready]{{ " \\" if not loop.last }}
+{% endfor %}
+
 
 
 # ===== Service Layer (generated) =====
@@ -1165,18 +1165,16 @@ set_property APERTURES {{0x208_0000_0000 32G}} [get_bd_intf_ports S_VIRT_03]
     connect_bd_intf_net $__clk [get_bd_intf_pins ${__hier}/qsfp_gt_clk]
 
     connect_bd_net [get_bd_ports freerunning_clk] [get_bd_pins ${__hier}/freerunning_clk]
-
-    set __gt0 [slash_get_or_create_intf_port qsfp${__idx}_4x Master \
-                 xilinx.com:interface:gt_rtl:1.0]
-    connect_bd_intf_net $__gt0 [get_bd_intf_pins ${__hier}/qsfp_gt0]
-
-    # Second QSFP of the pair, present only when that DCMAC is in dual mode.
-    if { [set ::DUAL_QSFP_DCMAC${__dc}] == 1 } {
-      set __gt1 [slash_get_or_create_intf_port qsfp[expr {$__idx + 1}]_4x Master \
-                   xilinx.com:interface:gt_rtl:1.0]
-      connect_bd_intf_net $__gt1 [get_bd_intf_pins ${__hier}/qsfp_gt1]
-    }
   }
+
+  # GT interfaces of the DCMAC hierarchies to the QSFP cages. A dual DCMAC
+  # has two; DCMAC1 in dual mode has QSFP3 on port 0 (qsfp_gt0) and QSFP2 on
+  # port 2 (qsfp_gt1), see service_layer_ctx.ETH_PORTS.
+{% for g in sl_qsfp_gt_ports %}
+  connect_bd_intf_net \
+    [slash_get_or_create_intf_port {{ g.port }} Master xilinx.com:interface:gt_rtl:1.0] \
+    [get_bd_intf_pins {{ g.hier }}/{{ g.intf }}]
+{% endfor %}
 {% else %}
   set ::DCMAC0_ENABLED   0
   set ::DCMAC1_ENABLED   0
