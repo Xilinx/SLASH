@@ -204,10 +204,10 @@ In the service shell:
      - Service-layer traffic producers, in shells that instantiate them.
    * - ``0x0200_0000``
      - 256 KB
-     - ``qsfp_0_n_1`` DCMAC 0 (``dcmac_wrapper/dcmac_0/s_axi``).
+     - ``qsfp_0_n_1`` DCMAC 0 (``dcmac_wrapper/dcmac_0/s_axi``): ``eth_0``, ``eth_1``.
    * - ``0x0300_0000``
      - 256 KB
-     - ``qsfp_2_n_3`` DCMAC 1 (``dcmac_wrapper/dcmac_1/s_axi``).
+     - ``qsfp_2_n_3`` DCMAC 1 (``dcmac_wrapper/dcmac_1/s_axi``): ``eth_2``, ``eth_3``.
    * - ``0x07FF_0000``
      - 64 KB
      - ``sl_window_anchor``. Reserved, for the same reason as the user region's

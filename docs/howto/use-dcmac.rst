@@ -89,10 +89,41 @@ attached to the port's ``tx0`` (transmit) and ``rx0`` (receive) endpoints with
    stream_connect=eth_2.rx0:traffic_consumer_1.axis_in
 
 - ``shell=service`` selects the service shell region that hosts the DCMAC.
-- ``eth_0`` maps to DCMAC0 port 0, ``eth_2`` to DCMAC1 port 0
+- ``eth_N`` is QSFP cage N: ``eth_0`` and ``eth_1`` are the two ports of
+  DCMAC0, ``eth_2`` and ``eth_3`` those of DCMAC1
   (see :doc:`/explanation/dcmac`).
 - ``tx0`` / ``rx0`` are the MAC's stream endpoints, wired just like any other
   ``stream_connect`` (see :doc:`/howto/chain-streaming-kernels`).
+
+All Four Cages
+--------------
+
+``config_4port.cfg`` enables all four cages, ``eth_0`` to ``eth_3``, with a
+producer and a consumer on each. Cable cage 0 to cage 2 and cage 1 to cage 3:
+
+.. code-block:: ini
+
+   [network]
+   eth_0=1
+   eth_1=1
+   eth_2=1
+   eth_3=1
+
+   [connectivity]
+   shell=service
+   nk=traffic_producer:4:traffic_producer_0.traffic_producer_1.traffic_producer_2.traffic_producer_3
+   nk=traffic_consumer:4:traffic_consumer_0.traffic_consumer_1.traffic_consumer_2.traffic_consumer_3
+
+   stream_connect=traffic_producer_2.axis_out:eth_1.tx0
+   stream_connect=traffic_producer_3.axis_out:eth_3.tx0
+   stream_connect=eth_1.rx0:traffic_consumer_2.axis_in
+   stream_connect=eth_3.rx0:traffic_consumer_3.axis_in
+   # ... eth_0 and eth_2 as in config.cfg
+
+Enabling ``eth_1`` or ``eth_3`` runs that DCMAC with both of its ports
+(dual mode); the kernel side of each port is the same as for ``eth_0`` and
+``eth_2``. Build target ``dcmac4_hw``, and run the host program with ``4`` as
+its third argument.
 
 The Kernels
 ===========
@@ -160,11 +191,12 @@ vbin:
    cmake -B build -S . -G Ninja -DSLASH_USE_REPO=ON
    cmake --build build
    cmake --build build --target hls
-   cmake --build build --target dcmac_hw    # or dcmac_emu / dcmac_sim
+   cmake --build build --target dcmac_hw    # or dcmac_emu / dcmac_sim; dcmac4_hw for four cages
 
 .. code-block:: bash
 
    ./06_dcmac <BDF> dcmac_hw.vbin
+   ./06_dcmac <BDF> dcmac4_hw.vbin 4      # all four cages
 
 Replace ``<BDF>`` with your board's address from ``v80-smi list``.
 
@@ -203,14 +235,15 @@ Troubleshooting
 **"Versal-DCMAC sources not found"** when linking — the submodule is not checked
 out. Run the ``git submodule update`` command from the prerequisites.
 
-**Link never comes up** — check that the cable runs between cages 0 and 2. Cages
-1 and 3 are the second cage of the same two DCMAC instances (dual-cage support
-is untested, see :doc:`/explanation/dcmac`), not separate ports. Confirm the far
-end is configured for 200GAUI-4 with RS(544) FEC.
+**Link never comes up** — check that the cable runs between the cages the
+configuration enables: cages 0 and 2 for ``config.cfg``, cages 0–2 and 1–3 for
+``config_4port.cfg``. Confirm the far end is configured for 200GAUI-4 with
+RS(544) FEC.
 
 **Statistics read back as zero** — confirm the DCMAC control window is reachable
-over the BAR: ``eth_0`` at ``0x0203_0200_0000`` and ``eth_2`` at
-``0x0203_0300_0000``, 256 KiB each. If it is not, the design was linked against a
+over the BAR: DCMAC0 (``eth_0``, ``eth_1``) at ``0x0203_0200_0000`` and DCMAC1
+(``eth_2``, ``eth_3``) at ``0x0203_0300_0000``, 256 KiB each, and that you read
+the port block of the cage you mean (:doc:`/explanation/dcmac` lists them). If it is not, the design was linked against a
 static shell built without Ethernet support.
 
 Next Steps
