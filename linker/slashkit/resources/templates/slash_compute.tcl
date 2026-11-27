@@ -798,8 +798,16 @@ connect_bd_net [get_bd_pins {{ r.src_pin }}] [get_bd_pins {{ r.leaf }}/Q]
 # address loop (debug hub is passed as an extra AXI-Lite slave).
 {% if debug_hub_enabled|default(false) %}
 set {{ debug_hub_name }} [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_dbg_hub:2.0 {{ debug_hub_name }} ]
-connect_bd_net [get_bd_pins {{ debug_hub_name }}/aclk] [get_bd_pins user_clk]
-connect_bd_net [get_bd_pins {{ debug_hub_name }}/aresetn] [get_bd_pins ilreduced_logic_0/Res]
+# With ctrl_clk the hub runs on it, next to the SmartConnect: its S_AXI is full AXI4, which the
+# AXI-Lite clock-crossing pipes cannot drive, and the debug network links the ILAs to it across
+# clocks on its own. It also stays reachable while the user clock is being reprogrammed.
+if {$slash_ctrl} {
+  connect_bd_net [get_bd_pins {{ debug_hub_name }}/aclk] [get_bd_ports ctrl_clk]
+  connect_bd_net [get_bd_pins {{ debug_hub_name }}/aresetn] [get_bd_pins rst_ctrl_sync/interconnect_aresetn]
+} else {
+  connect_bd_net [get_bd_pins {{ debug_hub_name }}/aclk] [get_bd_pins user_clk]
+  connect_bd_net [get_bd_pins {{ debug_hub_name }}/aresetn] [get_bd_pins ilreduced_logic_0/Res]
+}
 {% endif %}
 
 # === AXI-Lite window anchor — created BEFORE the SmartConnect MI loop ===
@@ -886,8 +894,9 @@ if {$slash_ctrl} {
 connect_bd_intf_net [get_bd_intf_pins {{ sc.name }}/M{{ "%02d"|format(m.slot) }}_AXI] [get_bd_intf_pins {{ m.slice }}/s_axi]
 connect_bd_intf_net [get_bd_intf_pins {{ m.slice }}/m_axi] [get_bd_intf_pins {{ m.dst_pin }}]
 {% else %}
-if {$slash_ctrl} {
-  # the debug hub and the window anchor stay on the user clock: cross into it the same way
+if {$slash_ctrl && [get_property CONFIG.PROTOCOL [get_bd_intf_pins {{ m.dst_pin }}]] eq "AXI4LITE"} {
+  # the window anchor stays on the user clock: cross into it the same way (the debug hub, full
+  # AXI4, is on ctrl_clk and connects directly)
   set {{ sc.name }}_x{{ m.slot }} [ create_bd_cell -type ip -vlnv amd.com:slash:axil_cdc_pipe:1.0 {{ sc.name }}_x{{ m.slot }} ]
   set_property -dict [list CONFIG.DATA_WIDTH [get_property CONFIG.DATA_WIDTH [get_bd_intf_pins {{ m.dst_pin }}]] CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH [get_bd_intf_pins {{ m.dst_pin }}]] CONFIG.STAGES {3}] ${{ sc.name }}_x{{ m.slot }}
   connect_bd_net [get_bd_pins {{ sc.name }}_x{{ m.slot }}/s_aclk]    [get_bd_ports ctrl_clk]
