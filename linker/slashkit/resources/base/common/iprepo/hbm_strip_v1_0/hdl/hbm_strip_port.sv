@@ -213,6 +213,19 @@ module hbm_strip_port #(
   wire [8:0] u_wr_n = u_wr_out + aw_push - b_pop;
   wire [8:0] u_rd_n = u_rd_out + ar_push - r_popl;
 
+  // AW/AR enter their FIFOs one cycle after the transfer, sanitised in a register of their own: the
+  // RAM data inputs then hang off one flop each, not off sanitise()'s LUTs. The counts above still
+  // move at the transfer, so an address in this stage counts as outstanding. The extra cycle adds
+  // one write the FIFO's wready learns of late; SLACK covers it (see the FIFOs below).
+  logic [AXW-1:0] aw_s, ar_s;
+  logic           aw_push_q, ar_push_q;
+  always_ff @(posedge u_clk) begin
+    aw_s <= sanitise(bnd_aw_pl[UAW-1:0], bnd_aw_pl[UAW +: 8], bnd_aw_pl[UAW+8 +: 3], bnd_aw_pl[UAW+11 +: 2]);
+    ar_s <= sanitise(bnd_ar_pl[UAW-1:0], bnd_ar_pl[UAW +: 8], bnd_ar_pl[UAW+8 +: 3], bnd_ar_pl[UAW+11 +: 2]);
+    if (u_rst) begin aw_push_q <= 1'b0; ar_push_q <= 1'b0; end
+    else begin aw_push_q <= aw_push; ar_push_q <= ar_push; end
+  end
+
   always_ff @(posedge u_clk) begin
     if (u_rst) begin
       u_wr_out    <= '0;
@@ -224,8 +237,10 @@ module hbm_strip_port #(
     end else begin
       u_wr_out    <= u_wr_n;
       u_rd_out    <= u_rd_n;
-      bnd_awready <= !u_blk && (u_wr_n < 9'(MAXO - 4)) && awf_wready;
-      bnd_arready <= !u_blk && (u_rd_n < 9'(MAXO - 4)) && arf_wready;
+      // from the registered counts, not u_*_n: the adder stays off the ready path. u_*_n is at most
+      // u_*_out + 1, so "u_*_out < MAXO - 5" implies the old "u_*_n < MAXO - 4": one slot less, never more.
+      bnd_awready <= !u_blk && (u_wr_out < 9'(MAXO - 5)) && awf_wready;
+      bnd_arready <= !u_blk && (u_rd_out < 9'(MAXO - 5)) && arf_wready;
       bnd_wready  <= !u_force && wf_wready;
       // drained: nothing outstanding, and no AW/AR on its way into the counts. That is exact once
       // BLOCK has closed the readies (the case VRT waits for); with the readies open it also
@@ -246,16 +261,14 @@ module hbm_strip_port #(
   logic           bf_rvalid_unused, rf_rvalid_unused;
 
   hbm_strip_afifo #(.W(AXW), .SLACK(BSLACK), .RAW(1)) u_awf (
-    .wclk(u_clk), .wrst(u_rst), .push(aw_push), .wen(2'b01),
-    .din(sanitise(bnd_aw_pl[UAW-1:0], bnd_aw_pl[UAW +: 8], bnd_aw_pl[UAW+8 +: 3], bnd_aw_pl[UAW+11 +: 2])),
+    .wclk(u_clk), .wrst(u_rst), .push(aw_push_q), .wen(2'b01), .din(aw_s),
     .wready(awf_wready), .wfull(awf_wfull_unused),
     .rclk(h_clk), .rrst(h_fifo_rst), .rvalid(awf_rvalid), .rdata(awf_rdata), .rready(1'b0),
     .rhide(1'b0), .rvis(), .rtake(),
     .rpop_a(aw_pa), .rpop_b(aw_pb), .rlate(m_awready));
 
   hbm_strip_afifo #(.W(AXW), .SLACK(BSLACK), .RAW(1)) u_arf (
-    .wclk(u_clk), .wrst(u_rst), .push(ar_push), .wen(2'b01),
-    .din(sanitise(bnd_ar_pl[UAW-1:0], bnd_ar_pl[UAW +: 8], bnd_ar_pl[UAW+8 +: 3], bnd_ar_pl[UAW+11 +: 2])),
+    .wclk(u_clk), .wrst(u_rst), .push(ar_push_q), .wen(2'b01), .din(ar_s),
     .wready(arf_wready), .wfull(arf_wfull_unused),
     .rclk(h_clk), .rrst(h_fifo_rst), .rvalid(arf_rvalid), .rdata(arf_rdata), .rready(1'b0),
     .rhide(1'b0), .rvis(), .rtake(),
