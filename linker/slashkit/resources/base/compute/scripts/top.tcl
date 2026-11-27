@@ -896,6 +896,26 @@ proc create_hier_cell_clk_rst_shell { parentCell nameHier } {
 
   connect_bd_net [get_bd_pins slash_region_rst] [get_bd_pins proc_sys_reset_0/aux_reset_in]
 
+  # The clock wizards' fabric logic is pinned in SLR0 clock-region row Y1 (pblock_clk_rst in
+  # impl.xdc), above their MMCMs and out of every partition's configuration frames. The SmartConnect
+  # stays free (it also drives the HBM strip's control port in SLR2; pinning it to SLR0 failed
+  # clk_pl_0 by 1.63 ns in trial10), so each wizard is reached through a chain of AXI-Lite register
+  # slices that the placer spreads over the distance.
+  foreach {mi wiz} {M00_AXI clk_wizard_slash M01_AXI clk_wizard_service} {
+    delete_bd_objs [get_bd_intf_nets -of_objects [get_bd_intf_pins $wiz/s_axi_lite]]
+    set prev [get_bd_intf_pins smartconnect_0/$mi]
+    for {set i 0} {$i < 4} {incr i} {
+      set rs [create_bd_cell -type ip -vlnv xilinx.com:ip:axi_register_slice:2.1 rs_${wiz}_$i]
+      set_property -dict [list CONFIG.PROTOCOL {AXI4LITE} CONFIG.REG_AW {1} CONFIG.REG_AR {1} \
+        CONFIG.REG_W {1} CONFIG.REG_R {1} CONFIG.REG_B {1}] $rs
+      connect_bd_net [get_bd_pins pl0_ref_clk] [get_bd_pins rs_${wiz}_$i/aclk]
+      connect_bd_net [get_bd_pins aresetn] [get_bd_pins rs_${wiz}_$i/aresetn]
+      connect_bd_intf_net $prev [get_bd_intf_pins rs_${wiz}_$i/S_AXI]
+      set prev [get_bd_intf_pins rs_${wiz}_$i/M_AXI]
+    }
+    connect_bd_intf_net $prev [get_bd_intf_pins $wiz/s_axi_lite]
+  }
+
   # Restore current instance
   current_bd_instance $oldCurInst
 }

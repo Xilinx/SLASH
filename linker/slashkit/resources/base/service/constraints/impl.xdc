@@ -121,3 +121,13 @@ set_property LOC DPLL_X0Y18 [get_cells -hierarchical -filter {NAME =~ top_i/stat
 
  #set_false_path -reset_path -from [get_pins {top_i/static_region/clk_rst_shell/proc_sys_reset_0/U0/ACTIVE_LOW_PR_OUT_DFF[0].FDRE_PER_N/C}]
  #set_false_path -reset_path -from [get_pins {top_i/static_region/clk_rst_shell/proc_sys_reset_1/U0/ACTIVE_LOW_PR_OUT_DFF[0].FDRE_PER_N/C}]
+# The clock wizards that clock the partitions (and the SmartConnect and build-ID GPIO on the same
+# AXI-Lite path) stay in SLR0 clock-region row Y1 (SLICE rows 0-91), just above their MMCMs (row Y0),
+# a row no partition reaches in either shell. Left free, the placer may put their fabric logic in gaps
+# of a partition's clock regions: in svc2 (2026-11-24, SLASH_DEFAULT_RM=lite) ~4000 cells of the user
+# and boundary wizards went to X6Y7 and X9Y4-Y8, and every partial load afterwards left those wizards
+# reading 0 and unlocked until a full reload. Only fabric primitives are listed: the MMCMs and BUFGCEs
+# place themselves, and the reset cells pinned elsewhere (pblock_rst_bnd) keep their pblock.
+create_pblock pblock_clk_rst
+resize_pblock [get_pblocks pblock_clk_rst] -add {SLICE_X164Y0:SLICE_X379Y91}
+add_cells_to_pblock [get_pblocks pblock_clk_rst] [get_cells -quiet -hierarchical -filter {(NAME =~ top_i/static_region/clk_rst_shell/clk_wizard_*/* || NAME =~ top_i/static_region/clk_rst_shell/smartconnect_0/* || NAME =~ top_i/static_region/clk_rst_shell/build_id_gpio/*) && IS_PRIMITIVE && (REF_NAME =~ LUT* || REF_NAME =~ FD* || REF_NAME =~ CARRY* || REF_NAME =~ RAM* || REF_NAME =~ SRL* || REF_NAME =~ MUXF* || REF_NAME =~ LOOKAHEAD*)}]

@@ -102,3 +102,16 @@ set_property IS_SOFT FALSE [get_pblocks pblock_rst_hbm]
 
 # HBM clock: DPLL in SLR2 at the left end of the HBM row.
 set_property LOC DPLL_X0Y18 [get_cells -hierarchical -filter {NAME =~ top_i/static_region/clk_wizard_0/* && REF_NAME == DPLL}]
+
+# pblock_clk_rst on the compute shell holds the clock wizards only (trial12, 2026-11-26). trial11 left
+# them free: 1946 of the user wizard's 4076 fabric cells shared configuration frames with pblock_slash,
+# and on hardware roughly 1 boot into compute in 16 came up with the user wizard unlocked (service,
+# whose wizards are pinned, 0 in 15+). trial10 pinned clk_rst_shell's SmartConnect as well and failed
+# clk_pl_0 by 1.63 ns (it also drives the HBM strip's control port at SLICE_X352Y863), so here the
+# SmartConnect and build-ID GPIO stay free and top.tcl puts AXI-Lite register slices
+# (rs_clk_wizard_*_0..3; the filter below does not match them) between the SmartConnect and each wizard. Row Y1 (SLICE rows 0-91), just above
+# the MMCMs (row Y0), is a row no partition reaches. Only fabric primitives are listed: the MMCMs and
+# BUFGCEs place themselves.
+create_pblock pblock_clk_rst
+resize_pblock [get_pblocks pblock_clk_rst] -add {SLICE_X164Y0:SLICE_X379Y91}
+add_cells_to_pblock [get_pblocks pblock_clk_rst] [get_cells -quiet -hierarchical -filter {NAME =~ top_i/static_region/clk_rst_shell/clk_wizard_*/* && IS_PRIMITIVE && (REF_NAME =~ LUT* || REF_NAME =~ FD* || REF_NAME =~ CARRY* || REF_NAME =~ RAM* || REF_NAME =~ SRL* || REF_NAME =~ MUXF* || REF_NAME =~ LOOKAHEAD*)}]
