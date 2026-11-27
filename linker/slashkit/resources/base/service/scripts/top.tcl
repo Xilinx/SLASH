@@ -4199,8 +4199,11 @@ proc create_root_design { parentCell } {
   connect_bd_net [get_bd_pins static_region/user_block] [get_bd_pins slash/user_block]
   connect_bd_net [get_bd_pins static_region/user_force] [get_bd_pins slash/user_force]
   connect_bd_net [get_bd_pins slash/user_drained] [get_bd_pins static_region/region_drained]
+  # pl0_ref_clk, 100 MHz: the service layer's free-running clock and the user region's control
+  # clock (common/scripts/ctrl_clock.tcl)
   connect_bd_net -net aved_pl0_ref_clk  [get_bd_pins static_region/pl0_ref_clk] \
-  [get_bd_pins service_layer/freerunning_clk]
+  [get_bd_pins service_layer/freerunning_clk] \
+  [get_bd_pins slash/ctrl_clk]
   connect_bd_net -net static_region_bnd_clk  [get_bd_pins static_region/bnd_clk_out] \
   [get_bd_pins slash/static_region_clk]
   connect_bd_net -net service_clk_1  [get_bd_pins static_region/clk_out2] \

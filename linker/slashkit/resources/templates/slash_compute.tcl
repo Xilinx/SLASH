@@ -31,6 +31,11 @@
 delete_bd_objs [get_bd_cells ]
 delete_bd_objs [get_bd_intf_nets]
 delete_bd_objs [get_bd_nets]
+
+# A static with a ctrl_clk port (common/scripts/ctrl_clock.tcl) runs the control path on that fixed
+# 100 MHz clock: the control NoC port, the AXI-Lite SmartConnects and their cascade, with a crossing
+# into the user clock next to each kernel (amd.com:slash:axil_cdc_pipe). Otherwise all on the user clock.
+set slash_ctrl [expr {[get_bd_ports -quiet ctrl_clk] ne ""}]
 update_compile_order -fileset sources_1
   {% raw %}
   set_property APERTURES {{0x40_0000_0000 1G}} [get_bd_intf_ports HBM_AXI_00]
@@ -719,6 +724,22 @@ update_compile_order -fileset sources_1
   [get_bd_pins axi_noc_0/aclk0] \
   [get_bd_pins rst_spine_sync/slowest_sync_clk]
 
+if {$slash_ctrl} {
+  set pin [get_bd_pins axi_noc_0/aclk0]
+  disconnect_bd_net [get_bd_nets -of_objects $pin] $pin
+  connect_bd_net [get_bd_ports ctrl_clk] $pin
+  set ctrl_rst_one [create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconstant:1.0 ctrl_rst_one]
+  set_property -dict [list CONFIG.CONST_WIDTH {1} CONFIG.CONST_VAL {1}] $ctrl_rst_one
+  set ctrl_rst_zero [create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconstant:1.0 ctrl_rst_zero]
+  set_property -dict [list CONFIG.CONST_WIDTH {1} CONFIG.CONST_VAL {0}] $ctrl_rst_zero
+  set rst_ctrl_sync [create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_ctrl_sync]
+  set_property CONFIG.C_AUX_RESET_HIGH {1} $rst_ctrl_sync
+  connect_bd_net [get_bd_ports ctrl_clk] [get_bd_pins rst_ctrl_sync/slowest_sync_clk]
+  connect_bd_net [get_bd_ports arstn] [get_bd_pins rst_ctrl_sync/ext_reset_in]
+  connect_bd_net [get_bd_pins ctrl_rst_one/dout] [get_bd_pins rst_ctrl_sync/dcm_locked]
+  connect_bd_net [get_bd_pins ctrl_rst_zero/dout] [get_bd_pins rst_ctrl_sync/aux_reset_in] [get_bd_pins rst_ctrl_sync/mb_debug_sys_rst]
+}
+
 # === Instantiate kernel IPs ===
 {% for name, inst in instances.items() %}
 set {{ name }} [ create_bd_cell -type ip -vlnv {{ inst.kernel.vlnv }} {{ name }} ]
@@ -742,18 +763,30 @@ connect_bd_net [get_bd_pins {{ c.src_pin }}] [get_bd_pins user_clk]
 # each kernel's own (rst_leaf_<kernel>), which the placer puts next to that
 # kernel: a single register driving every kernel of a full region (960 loads for
 # 64 kernels) does not reach the far ones in a 200 MHz period. All kernels
-# leave reset on the same cycle, two after the interconnect.
+# leave reset on the same cycle, four after the interconnect.
+# Each of those hops (spine -> SLR replica, replica -> kernel leaf) can span an SLR or the width
+# of one at whatever user clock the kernels close at, so each gets a register of its own in front
+# (<replica>_pre, <leaf>_pre, unpinned): the placer puts it half way, and no reset hop is longer
+# than half the distance. Every kernel still leaves reset on the same cycle.
 {% for name in reset_replicas %}
+set {{ name }}_pre [ create_bd_cell -type ip -vlnv xilinx.com:ip:c_shift_ram:12.0 {{ name }}_pre ]
+set_property -dict [list CONFIG.Depth {1} CONFIG.Width {1}] ${{ name }}_pre
+connect_bd_net [get_bd_pins {{ name }}_pre/CLK] [get_bd_pins user_clk]
+connect_bd_net [get_bd_pins {{ name }}_pre/D] [get_bd_pins ilreduced_logic_0/Res]
 set {{ name }} [ create_bd_cell -type ip -vlnv xilinx.com:ip:c_shift_ram:12.0 {{ name }} ]
 set_property -dict [list CONFIG.Depth {1} CONFIG.Width {1}] ${{ name }}
 connect_bd_net [get_bd_pins {{ name }}/CLK] [get_bd_pins user_clk]
-connect_bd_net [get_bd_pins {{ name }}/D] [get_bd_pins ilreduced_logic_0/Res]
+connect_bd_net [get_bd_pins {{ name }}/D] [get_bd_pins {{ name }}_pre/Q]
 {% endfor %}
 {% for l in reset_leaves|default([]) %}
+set {{ l.name }}_pre [ create_bd_cell -type ip -vlnv xilinx.com:ip:c_shift_ram:12.0 {{ l.name }}_pre ]
+set_property -dict [list CONFIG.Depth {1} CONFIG.Width {1}] ${{ l.name }}_pre
+connect_bd_net [get_bd_pins {{ l.name }}_pre/CLK] [get_bd_pins user_clk]
+connect_bd_net [get_bd_pins {{ l.name }}_pre/D] [get_bd_pins {{ l.replica }}/Q]
 set {{ l.name }} [ create_bd_cell -type ip -vlnv xilinx.com:ip:c_shift_ram:12.0 {{ l.name }} ]
 set_property -dict [list CONFIG.Depth {1} CONFIG.Width {1}] ${{ l.name }}
 connect_bd_net [get_bd_pins {{ l.name }}/CLK] [get_bd_pins user_clk]
-connect_bd_net [get_bd_pins {{ l.name }}/D] [get_bd_pins {{ l.replica }}/Q]
+connect_bd_net [get_bd_pins {{ l.name }}/D] [get_bd_pins {{ l.name }}_pre/Q]
 {% endfor %}
 {% for r in resets %}
 connect_bd_net [get_bd_pins {{ r.src_pin }}] [get_bd_pins {{ r.leaf }}/Q]
@@ -803,29 +836,69 @@ set_property -dict [list \
 ] ${{ sc.name }}
 
 # Clocks/Reset
-connect_bd_net [get_bd_pins {{ sc.name }}/aclk]    [get_bd_pins user_clk]
-connect_bd_net [get_bd_pins {{ sc.name }}/aresetn] [get_bd_pins ilreduced_logic_0/Res]
+if {$slash_ctrl} {
+  connect_bd_net [get_bd_pins {{ sc.name }}/aclk]    [get_bd_ports ctrl_clk]
+  connect_bd_net [get_bd_pins {{ sc.name }}/aresetn] [get_bd_pins rst_ctrl_sync/interconnect_aresetn]
+} else {
+  connect_bd_net [get_bd_pins {{ sc.name }}/aclk]    [get_bd_pins user_clk]
+  connect_bd_net [get_bd_pins {{ sc.name }}/aresetn] [get_bd_pins ilreduced_logic_0/Res]
+}
 
 # SI (slave) connection
 {% if sc.si_from.type == 'bd_port' %}
 connect_bd_intf_net [get_bd_intf_pins {{ sc.si_from.name }}] [get_bd_intf_pins {{ sc.name }}/S00_AXI]
 {% else %}
-connect_bd_intf_net [get_bd_intf_pins {{ sc.si_from.prev }}/M{{ "%02d"|format(sc.chain_slot) }}_AXI] [get_bd_intf_pins {{ sc.name }}/S00_AXI]
+# The link from the previous SmartConnect can cross the region: an AXI-Lite pipe splits it.
+set {{ sc.name }}_cascade [ create_bd_cell -type ip -vlnv amd.com:slash:axil_pipe:1.0 {{ sc.name }}_cascade ]
+set_property -dict [list CONFIG.DATA_WIDTH {32} CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH [get_bd_intf_pins {{ sc.si_from.prev }}/M{{ "%02d"|format(sc.chain_slot) }}_AXI]] CONFIG.STAGES {3}] ${{ sc.name }}_cascade
+if {$slash_ctrl} {
+  connect_bd_net [get_bd_pins {{ sc.name }}_cascade/aclk]    [get_bd_ports ctrl_clk]
+  connect_bd_net [get_bd_pins {{ sc.name }}_cascade/aresetn] [get_bd_pins rst_ctrl_sync/interconnect_aresetn]
+} else {
+  connect_bd_net [get_bd_pins {{ sc.name }}_cascade/aclk]    [get_bd_pins user_clk]
+  connect_bd_net [get_bd_pins {{ sc.name }}_cascade/aresetn] [get_bd_pins ilreduced_logic_0/Res]
+}
+connect_bd_intf_net [get_bd_intf_pins {{ sc.si_from.prev }}/M{{ "%02d"|format(sc.chain_slot) }}_AXI] [get_bd_intf_pins {{ sc.name }}_cascade/s_axi]
+connect_bd_intf_net [get_bd_intf_pins {{ sc.name }}_cascade/m_axi] [get_bd_intf_pins {{ sc.name }}/S00_AXI]
 {% endif %}
 
-# MI (master) connections to kernel AXI-Lite pins, each through a register slice
-# of its own: one SmartConnect drives up to 16 kernels spread over the region,
-# and the slice lets the placer split each of those wires into two hops.
+# MI (master) connections to kernel AXI-Lite pins, each through an AXI-Lite pipeline
+# of its own (amd.com:slash:axil_pipe): one SmartConnect drives up to 16 kernels
+# spread over the region, at whatever user clock the kernels close at. In the pipe
+# every input lands raw on one flop (no clock-enable fanout) and its stages let the
+# placer split the distance into short hops, so this path closes wherever the kernel is.
 {% for m in sc.mi %}
 {% if m.slice %}
-set {{ m.slice }} [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_register_slice:2.1 {{ m.slice }} ]
-set_property -dict [list CONFIG.PROTOCOL {AXI4LITE} CONFIG.DATA_WIDTH [get_property CONFIG.DATA_WIDTH [get_bd_intf_pins {{ m.dst_pin }}]] CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH [get_bd_intf_pins {{ m.dst_pin }}]] CONFIG.MAX_BURST_LENGTH {1} CONFIG.REG_AW {1} CONFIG.REG_AR {1} CONFIG.REG_W {1} CONFIG.REG_R {1} CONFIG.REG_B {1}] ${{ m.slice }}
-connect_bd_net [get_bd_pins {{ m.slice }}/aclk]    [get_bd_pins user_clk]
-connect_bd_net [get_bd_pins {{ m.slice }}/aresetn] [get_bd_pins {{ m.slice_rst }}]
-connect_bd_intf_net [get_bd_intf_pins {{ sc.name }}/M{{ "%02d"|format(m.slot) }}_AXI] [get_bd_intf_pins {{ m.slice }}/S_AXI]
-connect_bd_intf_net [get_bd_intf_pins {{ m.slice }}/M_AXI] [get_bd_intf_pins {{ m.dst_pin }}]
+if {$slash_ctrl} {
+  # control clock -> user clock next to the kernel
+  set {{ m.slice }} [ create_bd_cell -type ip -vlnv amd.com:slash:axil_cdc_pipe:1.0 {{ m.slice }} ]
+  set_property -dict [list CONFIG.DATA_WIDTH [get_property CONFIG.DATA_WIDTH [get_bd_intf_pins {{ m.dst_pin }}]] CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH [get_bd_intf_pins {{ m.dst_pin }}]] CONFIG.STAGES {3}] ${{ m.slice }}
+  connect_bd_net [get_bd_pins {{ m.slice }}/s_aclk]    [get_bd_ports ctrl_clk]
+  connect_bd_net [get_bd_pins {{ m.slice }}/s_aresetn] [get_bd_pins rst_ctrl_sync/interconnect_aresetn]
+  connect_bd_net [get_bd_pins {{ m.slice }}/m_aclk]    [get_bd_pins user_clk]
+  connect_bd_net [get_bd_pins {{ m.slice }}/m_aresetn] [get_bd_pins {{ m.slice_rst }}]
+} else {
+  set {{ m.slice }} [ create_bd_cell -type ip -vlnv amd.com:slash:axil_pipe:1.0 {{ m.slice }} ]
+  set_property -dict [list CONFIG.DATA_WIDTH [get_property CONFIG.DATA_WIDTH [get_bd_intf_pins {{ m.dst_pin }}]] CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH [get_bd_intf_pins {{ m.dst_pin }}]] CONFIG.STAGES {4}] ${{ m.slice }}
+  connect_bd_net [get_bd_pins {{ m.slice }}/aclk]    [get_bd_pins user_clk]
+  connect_bd_net [get_bd_pins {{ m.slice }}/aresetn] [get_bd_pins {{ m.slice_rst }}]
+}
+connect_bd_intf_net [get_bd_intf_pins {{ sc.name }}/M{{ "%02d"|format(m.slot) }}_AXI] [get_bd_intf_pins {{ m.slice }}/s_axi]
+connect_bd_intf_net [get_bd_intf_pins {{ m.slice }}/m_axi] [get_bd_intf_pins {{ m.dst_pin }}]
 {% else %}
-connect_bd_intf_net [get_bd_intf_pins {{ sc.name }}/M{{ "%02d"|format(m.slot) }}_AXI] [get_bd_intf_pins {{ m.dst_pin }}]
+if {$slash_ctrl} {
+  # the debug hub and the window anchor stay on the user clock: cross into it the same way
+  set {{ sc.name }}_x{{ m.slot }} [ create_bd_cell -type ip -vlnv amd.com:slash:axil_cdc_pipe:1.0 {{ sc.name }}_x{{ m.slot }} ]
+  set_property -dict [list CONFIG.DATA_WIDTH [get_property CONFIG.DATA_WIDTH [get_bd_intf_pins {{ m.dst_pin }}]] CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH [get_bd_intf_pins {{ m.dst_pin }}]] CONFIG.STAGES {3}] ${{ sc.name }}_x{{ m.slot }}
+  connect_bd_net [get_bd_pins {{ sc.name }}_x{{ m.slot }}/s_aclk]    [get_bd_ports ctrl_clk]
+  connect_bd_net [get_bd_pins {{ sc.name }}_x{{ m.slot }}/s_aresetn] [get_bd_pins rst_ctrl_sync/interconnect_aresetn]
+  connect_bd_net [get_bd_pins {{ sc.name }}_x{{ m.slot }}/m_aclk]    [get_bd_pins user_clk]
+  connect_bd_net [get_bd_pins {{ sc.name }}_x{{ m.slot }}/m_aresetn] [get_bd_pins ilreduced_logic_0/Res]
+  connect_bd_intf_net [get_bd_intf_pins {{ sc.name }}/M{{ "%02d"|format(m.slot) }}_AXI] [get_bd_intf_pins {{ sc.name }}_x{{ m.slot }}/s_axi]
+  connect_bd_intf_net [get_bd_intf_pins {{ sc.name }}_x{{ m.slot }}/m_axi] [get_bd_intf_pins {{ m.dst_pin }}]
+} else {
+  connect_bd_intf_net [get_bd_intf_pins {{ sc.name }}/M{{ "%02d"|format(m.slot) }}_AXI] [get_bd_intf_pins {{ m.dst_pin }}]
+}
 {% endif %}
 {% endfor %}
 
@@ -1075,6 +1148,89 @@ if {[get_bd_ports -quiet user_force] ne ""} {
         connect_bd_net [get_bd_pins guard_drained_and/Res] [get_bd_ports user_drained]
     }
 }
+
+# === Pipelines on every kernel data path ===
+# A kernel can be placed anywhere in the region, but what its data ports connect to is fixed or
+# shared: the HBM SmartConnects next to the strip, the NoC guards and SmartConnects in front of the
+# NoC ports, other kernels. Each kernel AXI4 master and each stream gets a pipeline of the linker's
+# own in between (amd.com:slash:axi_pipe / axis_pipe: inputs captured raw on flops, readies from
+# flops, one beat per cycle), so that the path closes timing at any user clock wherever the kernel
+# is: what fails timing can then only be inside a kernel. Paths into the HBM SmartConnects get
+# none: kernel and SmartConnect are both held in SLR2, and 64 wide pipes there crowd out the HBM
+# SmartConnects themselves (perf, 2026-11-25: boundary WNS -1.56 ns with them, met without).
+proc slash_pipe_rst {inst} {
+    if {[get_bd_cells -quiet rst_leaf_$inst] ne ""} { return [get_bd_pins rst_leaf_$inst/Q] }
+    return [get_bd_pins ilreduced_logic_0/Res]
+}
+proc slash_cfg {pin key {dflt 0}} {
+    set v [get_property CONFIG.$key $pin]
+    if {$v eq ""} { return $dflt }
+    return $v
+}
+proc slash_pipe_kernel_masters {kernels} {
+    set n 0
+    foreach inst $kernels {
+        set cell [get_bd_cells -quiet $inst]
+        if {$cell eq ""} { continue }
+        foreach mp [get_bd_intf_pins -quiet -of_objects $cell -filter {MODE == Master && VLNV =~ "xilinx.com:interface:aximm_rtl:*"}] {
+            set net [get_bd_intf_nets -quiet -of_objects $mp]
+            if {$net eq ""} { continue }
+            set dst [get_bd_intf_pins -quiet -of_objects $net -filter {MODE == Slave}]
+            if {$dst eq ""} { set dst [get_bd_intf_ports -quiet -of_objects $net] }
+            if {$dst eq ""} { continue }
+            set peer [get_property NAME [get_bd_cells -quiet -of_objects $dst]]
+            if {[string match "hbm_*" $peer]} { continue }
+            set stages 2
+            set name "dpipe_${inst}_[get_property NAME $mp]"
+            set cfg [list CONFIG.DATA_WIDTH [slash_cfg $mp DATA_WIDTH 32] CONFIG.ADDR_WIDTH [slash_cfg $mp ADDR_WIDTH 64] \
+                CONFIG.ID_WIDTH [slash_cfg $mp ID_WIDTH] CONFIG.AWUSER_WIDTH [slash_cfg $mp AWUSER_WIDTH] \
+                CONFIG.ARUSER_WIDTH [slash_cfg $mp ARUSER_WIDTH] CONFIG.WUSER_WIDTH [slash_cfg $mp WUSER_WIDTH] \
+                CONFIG.RUSER_WIDTH [slash_cfg $mp RUSER_WIDTH] CONFIG.BUSER_WIDTH [slash_cfg $mp BUSER_WIDTH] \
+                CONFIG.STAGES $stages]
+            delete_bd_objs $net
+            set p [create_bd_cell -type ip -vlnv amd.com:slash:axi_pipe:1.0 $name]
+            set_property -dict $cfg $p
+            connect_bd_net [get_bd_pins user_clk] [get_bd_pins $name/aclk]
+            connect_bd_net [slash_pipe_rst $inst] [get_bd_pins $name/aresetn]
+            connect_bd_intf_net $mp [get_bd_intf_pins $name/s_axi]
+            connect_bd_intf_net [get_bd_intf_pins $name/m_axi] $dst
+            incr n
+        }
+        # Streams: every stream a kernel drives, and every stream into a kernel from outside the
+        # kernels (a network port); a kernel-to-kernel stream gets one pipe, at its source.
+        foreach sp [get_bd_intf_pins -quiet -of_objects $cell -filter {VLNV =~ "xilinx.com:interface:axis_rtl:*"}] {
+            set net [get_bd_intf_nets -quiet -of_objects $sp]
+            if {$net eq ""} { continue }
+            set mode [get_property MODE $sp]
+            if {$mode eq "Master"} {
+                set src $sp
+                set dst [get_bd_intf_pins -quiet -of_objects $net -filter {MODE == Slave}]
+                if {$dst eq ""} { set dst [get_bd_intf_ports -quiet -of_objects $net] }
+            } else {
+                set src [get_bd_intf_pins -quiet -of_objects $net -filter {MODE == Master}]
+                if {$src ne "" && [lsearch -exact $kernels [get_property NAME [get_bd_cells -quiet -of_objects $src]]] >= 0} { continue }
+                if {$src eq ""} { set src [get_bd_intf_ports -quiet -of_objects $net] }
+                set dst $sp
+            }
+            if {$src eq "" || $dst eq ""} { continue }
+            set name "spipe_${inst}_[get_property NAME $sp]"
+            set cfg [list CONFIG.TDATA_NUM_BYTES [slash_cfg $src TDATA_NUM_BYTES 1] CONFIG.HAS_TKEEP [slash_cfg $src HAS_TKEEP] \
+                CONFIG.HAS_TSTRB [slash_cfg $src HAS_TSTRB] CONFIG.HAS_TLAST [slash_cfg $src HAS_TLAST] \
+                CONFIG.TUSER_WIDTH [slash_cfg $src TUSER_WIDTH] CONFIG.TID_WIDTH [slash_cfg $src TID_WIDTH] \
+                CONFIG.TDEST_WIDTH [slash_cfg $src TDEST_WIDTH] CONFIG.STAGES 2]
+            delete_bd_objs $net
+            set p [create_bd_cell -type ip -vlnv amd.com:slash:axis_pipe:1.0 $name]
+            set_property -dict $cfg $p
+            connect_bd_net [get_bd_pins user_clk] [get_bd_pins $name/aclk]
+            connect_bd_net [slash_pipe_rst $inst] [get_bd_pins $name/aresetn]
+            connect_bd_intf_net $src [get_bd_intf_pins $name/s_axis]
+            connect_bd_intf_net [get_bd_intf_pins $name/m_axis] $dst
+            incr n
+        }
+    }
+    puts "INFO: slash data-path pipelines: $n"
+}
+slash_pipe_kernel_masters [list {% for inst in instances|default({}) %}{{ inst }} {% endfor %}]
 
 # === Optional AXIS ILA debug ===
 {% if debug_axis_ila_enabled|default(false) %}

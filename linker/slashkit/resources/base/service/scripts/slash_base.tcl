@@ -4618,6 +4618,10 @@ proc create_root_design { parentCell } {
   # Restore current instance
   current_bd_instance $oldCurInst
 
+  # The user region's control path on ctrl_clk, the static's fixed 100 MHz (common/scripts/ctrl_clock.tcl).
+  source [file normalize [file join [file dirname [file normalize [info script]]] .. .. common scripts ctrl_clock.tcl]]
+  slash_ctrl_clock
+
   validate_bd_design
   save_bd_design
 }

@@ -3242,6 +3242,8 @@ proc create_root_design { parentCell } {
   connect_bd_net [get_bd_pins static_region/user_force] [get_bd_pins slash/user_force]
   connect_bd_net [get_bd_pins slash/user_drained] [get_bd_pins static_region/region_drained]
   connect_bd_net -net aved_pl0_ref_clk -boundary_type upper  [get_bd_pins static_region/pl0_ref_clk]
+  # the user region's control clock: pl0_ref_clk, 100 MHz (common/scripts/ctrl_clock.tcl)
+  connect_bd_net [get_bd_pins static_region/pl0_ref_clk] [get_bd_pins slash/ctrl_clk]
   connect_bd_net -net static_region_clk_out2  [get_bd_pins static_region/clk_out2] \
   [get_bd_pins slash/static_region_clk]
   connect_bd_net -net user_clk_1  [get_bd_pins static_region/clk_out3] \

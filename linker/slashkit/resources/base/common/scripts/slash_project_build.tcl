@@ -222,6 +222,25 @@ if {$floorplan_xdc ne ""} {
     set_property PROCESSING_ORDER LATE [get_files $floorplan_xdc]
 }
 
+# Where the control path crosses SLRs is decided before placement, not left to the placer: see
+# ctrl_slr_pre_place.tcl (the AXI-Lite pipes cross on a flop-to-flop hop).
+# The control NoC port's SLR comes from the static (ctrl_noc_slr.txt beside its checkpoint): the
+# RM's NoC cells are only placed during place_design. A copy of the hook with that SLR at its top
+# is what the run sources.
+set ctrl_slr_src [file join [file dirname [file normalize [info script]]] ctrl_slr_pre_place.tcl]
+if {[file exists $ctrl_slr_src]} {
+    set ctrl_slr_hint ""
+    set ctrl_slr_file [file join [file dirname [file normalize $static_shell_dcp]] ctrl_noc_slr.txt]
+    if {[file exists $ctrl_slr_file]} {
+        set fh [open $ctrl_slr_file r]; set ctrl_slr_hint [string trim [read $fh]]; close $fh
+    }
+    set ctrl_slr_tcl [file join $rm_work_dir ctrl_slr_pre_place.tcl]
+    set fh [open $ctrl_slr_src r]; set body [read $fh]; close $fh
+    set fh [open $ctrl_slr_tcl w]; puts $fh "set slash_ctrl_slr_hint {$ctrl_slr_hint}"; puts $fh $body; close $fh
+    puts "Control-path SLR hook: $ctrl_slr_tcl (static control NoC SLR: '$ctrl_slr_hint')"
+    set_property STEPS.PLACE_DESIGN.TCL.PRE $ctrl_slr_tcl [get_runs impl_1]
+}
+
 launch_runs "${slash_rm_name}_synth_1" -jobs $jobs
 wait_on_run "${slash_rm_name}_synth_1"
 
@@ -232,6 +251,17 @@ set_property SCOPED_TO_CELLS {top_i/slash} [get_files $rm_synth_dcp]
 launch_runs impl_1 -jobs $jobs
 wait_on_run impl_1
 open_run impl_1
+
+# The SLR the control-path hook assumed must be where the NoC put the control port.
+if {[info exists ctrl_slr_hint] && $ctrl_slr_hint ne ""} {
+    set nsu [lindex [get_cells -quiet -hierarchical -filter {NAME =~ top_i/slash/axi_noc_0/* && REF_NAME =~ NOC_NSU*}] 0]
+    set nsu_slr [expr {$nsu eq "" ? "" : [get_slrs -quiet -of_objects [get_sites -quiet [get_property -quiet LOC $nsu]]]}]
+    if {$nsu_slr ne "SLR$ctrl_slr_hint"} {
+        puts "CRITICAL WARNING: control NoC port placed in '$nsu_slr', the static's ctrl_noc_slr.txt says SLR$ctrl_slr_hint: the control-path SLR crossing was planned for the wrong SLR"
+    } else {
+        puts "Control NoC port in $nsu_slr, as planned"
+    }
+}
 
 # A module that misses timing by a little gets one more try before the linker settles for a lower
 # clock: post-route physical optimisation, which often recovers the last few hundred picoseconds,
