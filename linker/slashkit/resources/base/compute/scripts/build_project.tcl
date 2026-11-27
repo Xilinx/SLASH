@@ -32,7 +32,9 @@ proc build_project {{proj_name "user"} {jobs 14}} {
 
   # Parent impl run remains 'impl_1'
   set_property PR_CONFIGURATION config_1 [get_runs impl_1]
-  set_property strategy Performance_NetDelay_high [get_runs impl_1]
+  # SLASH_STATIC_STRATEGY picks another implementation strategy (e.g. for a second build in parallel).
+  set strat [expr {[info exists ::env(SLASH_STATIC_STRATEGY)] ? $::env(SLASH_STATIC_STRATEGY) : "Performance_NetDelay_high"}]
+  set_property strategy $strat [get_runs impl_1]
   # Margin: post-route physical optimisation only commits improvements, so a static that closes
   # with a few picoseconds to spare gets what it can; it adds no constraint a module build inherits.
   set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.IS_ENABLED true [get_runs impl_1]
