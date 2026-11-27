@@ -291,6 +291,18 @@ def read_clock_slacks(path: Path) -> dict[str, tuple[float, float]]:
     return out
 
 
+def read_clock_names(path: Path) -> dict[str, list[str]]:
+    """role -> the clock names the RM build listed for it in its per-clock slack file."""
+    out: dict[str, list[str]] = {}
+    if path is None or not path.is_file():
+        return out
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        parts = line.split()
+        if len(parts) == 4:
+            out.setdefault(parts[0], []).append(parts[1])
+    return out
+
+
 # Every HBM port needs 256 bit x 400 MHz at the boundary for its 12.8 GB/s.
 HBM_FULL_BANDWIDTH_BOUNDARY_HZ = 400_000_000
 

@@ -42,8 +42,10 @@ from slashkit.emit.metadata.prog_image import build_vbin
 from slashkit.emit.metadata.timing_freq import (
     apply_boundary_clock_cap,
     apply_timing_frequency_cap,
+    extract_design_timing_slacks_ns,
+    read_clock_names,
 )
-from slashkit.emit.metadata.timing_paths import report_failing_paths
+from slashkit.emit.metadata.timing_paths import check_module_timing
 from slashkit.core.command_config import (
     LinkerConfiguration,
     Platform,
@@ -165,11 +167,20 @@ def link(config: LinkerConfiguration) -> None:
             config.build_dir / "slash_rm" /
             f"clock_slack_{config.project_name}.txt"
         )
-        # Where the module missed timing, if it did: the user's kernels or the linker's logic.
-        report_failing_paths(
+        # Where the module missed timing, if it did: the user's kernels or the linker's logic. A
+        # module that no recorded clock can make work (hold, a clock the shell fixes) stops here.
+        has_strip = static_has_hbm_strip(config.shell_type)
+        names = read_clock_names(clock_slack)
+        scalable = names.get("user", []) + ["user_clk"] + (names.get("boundary", []) if has_strip else [])
+        slacks = (extract_design_timing_slacks_ns(timing_report.read_text(encoding="utf-8", errors="replace"))
+                  if timing_report.is_file() else None)
+        check_module_timing(
             config.build_dir / "slash_rm" /
             f"failing_paths_{config.project_name}.txt",
             [inst.name for inst in config.kernel_instances],
+            scalable,
+            whs_ns=slacks[1] if slacks else None,
+            boundary_clocks=names.get("boundary", []) if has_strip else [],
         )
         apply_timing_frequency_cap(
             project_name=config.project_name,
@@ -178,7 +189,7 @@ def link(config: LinkerConfiguration) -> None:
             clock_slack_path=clock_slack,
         )
         # A shell with the HBM strip: static_region_clk is the scalable HBM boundary clock.
-        if static_has_hbm_strip(config.shell_type):
+        if has_strip:
             apply_boundary_clock_cap(
                 system_map_path=config.build_dir / "system_map.xml",
                 clock_slack_path=clock_slack,
