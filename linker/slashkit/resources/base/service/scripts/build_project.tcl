@@ -69,5 +69,28 @@ proc build_project {{proj_name "user"} {jobs 14}} {
   write_abstract_shell -cell top_i/slash -force [file join $impl_output_dir "static_shell_slash.dcp"]
   write_abstract_shell -cell top_i/service_layer -force [file join $impl_output_dir "static_shell_service_layer.dcp"]
 
+  # Boot image with an empty (greybox) service layer, so the PLM starts no DCMAC GT quad at boot
+  # (see common/scripts/greybox_service_boot.tcl). SLASH_SERVICE_BOOT_GREYBOX=1/0 turns it on/off;
+  # by default it is on for SLASH_DEFAULT_RM=lite builds. Runs in its own Vivado on the run's
+  # checkpoints, so the design open here is closed first.
+  set greysl [expr {[info exists ::env(SLASH_DEFAULT_RM)] && $::env(SLASH_DEFAULT_RM) eq "lite"}]
+  if {[info exists ::env(SLASH_SERVICE_BOOT_GREYBOX)]} {
+    set greysl [expr {$::env(SLASH_SERVICE_BOOT_GREYBOX) ne "" && $::env(SLASH_SERVICE_BOOT_GREYBOX) ne "0"}]
+  }
+  if {$greysl} {
+    set greysl_tcl [file normalize [file join [file dirname [info script]] ".." ".." "common" "scripts" "greybox_service_boot.tcl"]]
+    set greysl_log [file join $impl_output_dir "greysl.log"]
+    close_design
+    puts "INFO: Greybox service-layer boot image: $greysl_log"
+    if {[catch {exec [file join $::env(XILINX_VIVADO) bin vivado] -mode batch -nojournal -nolog \
+          -source $greysl_tcl -tclargs $impl_output_dir {*}[get_property ip_repo_paths [current_project]] \
+          >& $greysl_log} err]} {
+      catch {exec grep "GREYSL" $greysl_log} msgs
+      error "ERROR: greybox service-layer boot image failed (full boot image left in place); see $greysl_log\n$msgs"
+    }
+    catch {exec grep "GREYSL" $greysl_log} msgs
+    puts $msgs
+  }
+
   puts "INFO: Implementation complete for run 'impl_1'."
 }
