@@ -128,7 +128,8 @@ def test_static_reset_enters_through_a_synchroniser(template):
 def test_axilite_endpoints_get_a_slice_reset_by_their_kernel():
     insts = _instances({"k_0": None, "k_1": None})
     insts.update(_instances({"k_2": None}, reset=False))
-    ctx = build_axilite_smartconnect_context(insts, extra_slaves=["dbg_hub/S_AXI"])
+    ctx = build_axilite_smartconnect_context(
+        insts, extra_slaves=["dbg_hub/S_AXI"])
     mi = {m["dst_pin"]: m for sc in ctx["smartconnects"] for m in sc["mi"]}
     assert mi["k_0/s_axi_control"]["slice"] == "axil_rs_k_0_s_axi_control"
     assert mi["k_0/s_axi_control"]["slice_rst"] == "rst_leaf_k_0/Q"
@@ -187,7 +188,8 @@ def test_template_pipes_every_kernel_data_path(template):
     assert "create_bd_cell -type ip -vlnv amd.com:slash:axi_pipe:1.0 $name" in out
     assert "create_bd_cell -type ip -vlnv amd.com:slash:axis_pipe:1.0 $name" in out
     # before addresses are assigned (deleting a net after that would drop its segments)
-    assert out.index("slash_pipe_kernel_masters [list") < out.index("\nassign_bd_address\n")
+    assert out.index("slash_pipe_kernel_masters [list") < out.index(
+        "\nassign_bd_address\n")
 
 
 @pytest.mark.parametrize("template", ["slash.tcl", "slash_compute.tcl"])
@@ -199,7 +201,8 @@ def test_control_path_moves_to_ctrl_clk_when_the_static_has_it(template):
     out = _render(template, **build_kernel_add_context(insts),
                   **build_axilite_smartconnect_context(insts, extra_slaves=["dbg_hub/S_AXI"]))
     assert 'set slash_ctrl [expr {[get_bd_ports -quiet ctrl_clk] ne ""}]' in out
-    assert "connect_bd_net [get_bd_ports ctrl_clk] $pin" in out                       # axi_noc_0/aclk0
+    # axi_noc_0/aclk0
+    assert "connect_bd_net [get_bd_ports ctrl_clk] $pin" in out
     assert "create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_ctrl_sync" in out
     assert "connect_bd_net [get_bd_pins smartconnect_0/aclk]    [get_bd_ports ctrl_clk]" in out
     s = "axil_rs_k_0_s_axi_control"

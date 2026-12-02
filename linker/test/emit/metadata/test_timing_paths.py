@@ -34,7 +34,8 @@ def test_owner_tells_kernels_linker_and_static_apart():
     k = ["perf_3", "perf_30"]
     assert tp.owner("top_i/slash/perf_3/inst/a_reg/C", k) == "kernel perf_3"
     assert tp.owner("top_i/slash/perf_31/inst/a_reg/C", k) == "linker"
-    assert tp.owner("top_i/slash/axil_rs_perf_3_s_axi_control/x/C", k) == "linker"
+    assert tp.owner(
+        "top_i/slash/axil_rs_perf_3_s_axi_control/x/C", k) == "linker"
     assert tp.owner("top_i/static_region/hbm_strip/y/D", k) == "static"
 
 
@@ -95,15 +96,18 @@ def _f(tmp_path, text):
 
 
 def test_kernel_only_misses_are_left_to_the_clock_cap(tmp_path, caplog):
-    lines = tp.check_module_timing(_f(tmp_path, KERNEL_ONLY), ["perf_3"], ["user_clk"], whs_ns=0.01, strict=True)
-    assert lines == ["user_clk: 1 failing path(s) in kernel perf_3, worst -0.120 ns"]
+    lines = tp.check_module_timing(_f(tmp_path, KERNEL_ONLY), ["perf_3"], [
+                                   "user_clk"], whs_ns=0.01, strict=True)
+    assert lines == [
+        "user_clk: 1 failing path(s) in kernel perf_3, worst -0.120 ns"]
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
 
 
 def test_linker_paths_are_errors_and_fail_in_strict_mode(tmp_path, caplog):
     f = _f(tmp_path, KERNEL_ONLY + LINKER_USER)
     tp.check_module_timing(f, ["perf_3"], ["user_clk"], strict=False)
-    assert any("LINKER TIMING" in r.getMessage() and r.levelno == logging.ERROR for r in caplog.records)
+    assert any("LINKER TIMING" in r.getMessage() and r.levelno ==
+               logging.ERROR for r in caplog.records)
     with pytest.raises(tp.ModuleTimingError, match="linker's own logic"):
         tp.check_module_timing(f, ["perf_3"], ["user_clk"], strict=True)
 
@@ -130,16 +134,19 @@ def test_boundary_clock_is_scalable_only_with_the_strip(tmp_path, caplog):
 
 def test_fixed_clock_misses_fail_even_inside_a_kernel(tmp_path):
     with pytest.raises(tp.ModuleTimingError, match="clk_eth"):
-        tp.check_module_timing(_f(tmp_path, FIXED), ["perf_3"], ["user_clk"], strict=False)
+        tp.check_module_timing(_f(tmp_path, FIXED), ["perf_3"], [
+                               "user_clk"], strict=False)
 
 
 def test_hold_violation_fails(tmp_path):
     with pytest.raises(tp.ModuleTimingError, match="hold violated"):
-        tp.check_module_timing(_f(tmp_path, ""), ["perf_3"], ["user_clk"], whs_ns=-0.004, strict=False)
+        tp.check_module_timing(_f(tmp_path, ""), ["perf_3"], [
+                               "user_clk"], whs_ns=-0.004, strict=False)
 
 
 def test_no_failing_paths_file_is_fine(tmp_path):
-    assert tp.check_module_timing(tmp_path / "none.txt", ["perf_3"], ["user_clk"], whs_ns=0.0) == []
+    assert tp.check_module_timing(
+        tmp_path / "none.txt", ["perf_3"], ["user_clk"], whs_ns=0.0) == []
 
 
 def test_rm_build_decides_the_control_slr_crossing_before_placement():

@@ -171,7 +171,8 @@ def link(config: LinkerConfiguration) -> None:
         # module that no recorded clock can make work (hold, a clock the shell fixes) stops here.
         has_strip = static_has_hbm_strip(config.shell_type)
         names = read_clock_names(clock_slack)
-        scalable = names.get("user", []) + ["user_clk"] + (names.get("boundary", []) if has_strip else [])
+        scalable = names.get("user", []) + ["user_clk"] + \
+            (names.get("boundary", []) if has_strip else [])
         slacks = (extract_design_timing_slacks_ns(timing_report.read_text(encoding="utf-8", errors="replace"))
                   if timing_report.is_file() else None)
         check_module_timing(

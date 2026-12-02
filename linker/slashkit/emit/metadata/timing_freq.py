@@ -324,7 +324,8 @@ def apply_boundary_clock_cap(*, system_map_path: Path, clock_slack_path: Path) -
     nominal_hz = int(round(1e9 / period_ns))
     computed = compute_max_freq_hz_from_wns(wns_ns, base_freq_hz=nominal_hz)
     if computed is None:
-        logger.warning("Invalid boundary clock slack (period %s ns, WNS %s ns)", period_ns, wns_ns)
+        logger.warning(
+            "Invalid boundary clock slack (period %s ns, WNS %s ns)", period_ns, wns_ns)
         return None
     final_hz = min(nominal_hz, computed)
     write_system_map_int(system_map_path, "BoundaryClockFrequency", final_hz)
@@ -447,11 +448,13 @@ def apply_timing_frequency_cap(
     logger.info("Timing report for frequency cap: %s", timing_report)
     # The user clock is capped by its own slack when the build wrote per-clock slacks: a design
     # WNS would let a miss on another clock (the HBM boundary clock) lower the user clock.
-    user_slack = read_clock_slacks(clock_slack_path).get("user") if clock_slack_path else None
+    user_slack = read_clock_slacks(clock_slack_path).get(
+        "user") if clock_slack_path else None
     if user_slack is not None:
         wns_ns = user_slack[1]
     else:
-        report_text = timing_report.read_text(encoding="utf-8", errors="replace")
+        report_text = timing_report.read_text(
+            encoding="utf-8", errors="replace")
         wns_ns = extract_design_wns_ns(report_text)
     if wns_ns is None:
         logger.warning(

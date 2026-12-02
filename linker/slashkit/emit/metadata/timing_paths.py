@@ -63,7 +63,8 @@ def owner(pin: str, kernels: Iterable[str]) -> str:
 def classify(path: Path, kernels: Iterable[str]) -> Dict[str, Dict[Tuple[str, str], Tuple[int, float]]]:
     """{clock: {(start owner, end owner): (paths, worst slack ns)}} from a failing-paths file."""
     kernels = set(kernels)
-    out: Dict[str, Dict[Tuple[str, str], Tuple[int, float]]] = defaultdict(dict)
+    out: Dict[str, Dict[Tuple[str, str],
+                        Tuple[int, float]]] = defaultdict(dict)
     for line in path.read_text().splitlines():
         parts = line.split()
         if len(parts) != 4:
@@ -81,7 +82,8 @@ def summary(classes: Dict[str, Dict[Tuple[str, str], Tuple[int, float]]]) -> Lis
     for clk in sorted(classes):
         for (start, end), (n, worst) in sorted(classes[clk].items(), key=lambda kv: kv[1][1]):
             where = start if start == end else f"{start} -> {end}"
-            lines.append(f"{clk}: {n} failing path(s) in {where}, worst {worst:.3f} ns")
+            lines.append(
+                f"{clk}: {n} failing path(s) in {where}, worst {worst:.3f} ns")
     return lines
 
 
@@ -112,7 +114,8 @@ def is_kernel_only(key: Tuple[str, str]) -> bool:
 
 def linker_paths(classes: Dict[str, Dict[Tuple[str, str], Tuple[int, float]]]) -> List[str]:
     """Summary lines of the failing paths the linker is responsible for."""
-    only = {clk: {k: v for k, v in c.items() if not is_kernel_only(k)} for clk, c in classes.items()}
+    only = {clk: {k: v for k, v in c.items() if not is_kernel_only(k)}
+            for clk, c in classes.items()}
     return summary({clk: c for clk, c in only.items() if c})
 
 
@@ -137,7 +140,8 @@ def check_module_timing(
     lines = report_failing_paths(path, kernels)
     problems = []
     if whs_ns is not None and whs_ns < 0:
-        problems.append(f"hold violated (WHS {whs_ns:.3f} ns): no clock frequency fixes hold")
+        problems.append(
+            f"hold violated (WHS {whs_ns:.3f} ns): no clock frequency fixes hold")
     if path.is_file():
         classes = classify(path, kernels)
         scalable = set(scalable_clocks)
@@ -145,16 +149,19 @@ def check_module_timing(
         for clk in fixed:
             n = sum(v[0] for v in classes[clk].values())
             worst = min(v[1] for v in classes[clk].values())
-            problems.append(f"{n} failing path(s) on {clk}, a clock the shell fixes (worst {worst:.3f} ns)")
+            problems.append(
+                f"{n} failing path(s) on {clk}, a clock the shell fixes (worst {worst:.3f} ns)")
         bnd = set(boundary_clocks)
-        mine = linker_paths({clk: c for clk, c in classes.items() if clk not in bnd})
+        mine = linker_paths(
+            {clk: c for clk, c in classes.items() if clk not in bnd})
         for line in mine:
             logger.error("LINKER TIMING: %s", line)
         if mine:
             logger.error("LINKER TIMING: the logic the linker adds on the user clock must close at any user clock; "
                          "this is a linker bug, please report it with failing_paths_*.txt")
             if strict:
-                problems.append(f"{len(mine)} group(s) of failing paths in the linker's own logic (strict mode)")
+                problems.append(
+                    f"{len(mine)} group(s) of failing paths in the linker's own logic (strict mode)")
     if problems:
         for p in problems:
             logger.error("Module timing: %s", p)

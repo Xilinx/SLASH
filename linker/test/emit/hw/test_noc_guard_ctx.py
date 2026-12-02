@@ -40,7 +40,8 @@ def _inst(name, mem_sp, reset=True):
              "axis_out": Port(name="axis_out", ptype=BusType.AXIS, width=512)}
     if reset:
         ports["ap_rst_n"] = Port(name="ap_rst_n", ptype=BusType.RESET, width=1)
-    inst = KernelInstance(name=name, kernel=Kernel(name="k", component_xml_path=Path(), ports=ports))
+    inst = KernelInstance(name=name, kernel=Kernel(
+        name="k", component_xml_path=Path(), ports=ports))
     inst.params["mem_sp"] = mem_sp
     return inst
 
@@ -79,12 +80,14 @@ def template(request):
 
 
 def test_template_inserts_each_guard_before_the_ila_and_addresses(template):
-    ctx = build_noc_guard_context({"k": _inst("k", {"m_axi_gmem0": {"domain": "DDR", "index": 1}})})
+    ctx = build_noc_guard_context(
+        {"k": _inst("k", {"m_axi_gmem0": {"domain": "DDR", "index": 1}})})
     text = _render(template, **ctx)
     call = "slash_add_noc_guard guard_k_m_axi_gmem0 k/m_axi_gmem0 k/ap_clk rst_leaf_k/Q"
     assert call in text
     assert text.index(call) < text.index("# === Optional AXIS ILA debug ===")
-    assert text.index(call) < text.index("# === Assign all other addresses ===")
+    assert text.index(call) < text.index(
+        "# === Assign all other addresses ===")
 
 
 def test_template_drives_user_drained_with_or_without_guards(template):

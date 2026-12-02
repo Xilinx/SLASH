@@ -26,15 +26,18 @@ import jinja2
 from slashkit.core.port import BusType
 from slashkit.emit.hw.user_region.hbm_ctx import build_hbm_smartconnect_context
 
-_TEMPLATES = Path(__file__).resolve().parents[3] / "slashkit" / "resources" / "templates"
+_TEMPLATES = Path(__file__).resolve(
+).parents[3] / "slashkit" / "resources" / "templates"
 
 
 def _inst(name, ports):
     """ports: {port_name: (width, hbm_index)}"""
-    kports = {p: SimpleNamespace(ptype=BusType.AXI4FULL, width=w) for p, (w, _) in ports.items()}
+    kports = {p: SimpleNamespace(ptype=BusType.AXI4FULL, width=w)
+              for p, (w, _) in ports.items()}
     return SimpleNamespace(
         name=name,
-        params={"mem_sp": {p: {"domain": "HBM", "index": i} for p, (_, i) in ports.items()}},
+        params={"mem_sp": {p: {"domain": "HBM", "index": i}
+                           for p, (_, i) in ports.items()}},
         kernel=SimpleNamespace(port=lambda p: kports[p]))
 
 
@@ -45,11 +48,15 @@ class _Bd:
 
 def _ctx():
     insts = {
-        "k256": _inst("k256", {"m0": (256, 0)}),          # merged: SmartConnect only
-        "k512": _inst("k512", {"m0": (512, 1)}),          # merged, downsized in the SmartConnect
-        "a": _inst("a", {"m0": (256, 2)}),                # shared at 256: explicit wide boundary
+        # merged: SmartConnect only
+        "k256": _inst("k256", {"m0": (256, 0)}),
+        # merged, downsized in the SmartConnect
+        "k512": _inst("k512", {"m0": (512, 1)}),
+        # shared at 256: explicit wide boundary
+        "a": _inst("a", {"m0": (256, 2)}),
         "b": _inst("b", {"m0": (256, 2)}),
-        "c": _inst("c", {"m0": (512, 3)}),                # shared at 512: wide boundary + dwidth
+        # shared at 512: wide boundary + dwidth
+        "c": _inst("c", {"m0": (512, 3)}),
         "d": _inst("d", {"m0": (128, 3)}),
     }
     return build_hbm_smartconnect_context(insts, _Bd())
@@ -58,7 +65,8 @@ def _ctx():
 def test_every_hbm_port_is_driven_by_the_boundary_ip():
     ctx = _ctx()
     out = {o["dst_port"]: o["src_pin"] for o in ctx["hbm_root_out"]}
-    assert out == {f"HBM_AXI_{i:02d}": f"hbm_sc_{i:02d}_bnd/m_axi" for i in range(4)}
+    assert out == {
+        f"HBM_AXI_{i:02d}": f"hbm_sc_{i:02d}_bnd/m_axi" for i in range(4)}
     bnd_in = {r["idx"]: r["bnd_in"] for r in ctx["hbm_root_create"]}
     assert bnd_in == {0: "hbm_sc_00/M00_AXI", 1: "hbm_sc_01/M00_AXI",
                       2: "hbm_sc_02_wide/M_AXI", 3: "hbm_sc_03_dwidth/M00_AXI"}
@@ -68,7 +76,8 @@ def test_templates_build_the_boundary_ip_and_no_hbm_register_slice():
     for t in ("slash.tcl", "slash_compute.tcl"):
         src = (_TEMPLATES / t).read_text()
         start = src.index("{% for r in hbm_root_create")
-        end = src.index("{% endfor %}", src.index("{{ r.name }}_bnd/s_axi")) + len("{% endfor %}")
+        end = src.index("{% endfor %}", src.index(
+            "{{ r.name }}_bnd/s_axi")) + len("{% endfor %}")
         tcl = jinja2.Template(src[start:end]).render(**_ctx())
         for i in range(4):
             assert (f"create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_sc_{i:02d}_bnd"
