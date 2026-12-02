@@ -27,13 +27,11 @@
  * framework is used here solely for its fd-based lifetime management
  * and mmap infrastructure.
  *
- * Cache attribute selection:
- *   - **Prefetchable BARs** → write-combine mapping (pgprot_writecombine).
- *     Suitable for frame buffers or bulk data regions where write
- *     coalescing improves throughput.
- *   - **Non-prefetchable BARs** → device/uncached mapping (pgprot_device).
- *     Required for control registers where every write must hit the
- *     device immediately and in order.
+ * Cache attribute: every BAR is mapped device/uncached (pgprot_device),
+ * even when marked prefetchable.  V80 BARs hold control registers that
+ * need strict ordering and no speculative reads (e.g. clear-on-read HLS
+ * status); the prefetchable bit only lets firmware place the BAR above
+ * 4 GB (PCIe Base Spec 7.5.1.2.1 permits this with an uncached mapping).
  */
 
 #include "slash_dmabuf.h"
@@ -154,11 +152,8 @@ static const struct vm_operations_struct slash_bar_dmabuf_vm_ops = {
  * io_remap_pfn_range() and its CAP_SYS_RAWIO requirement, allowing
  * unprivileged userspace to mmap BAR regions.
  *
- * Cache attribute selection:
- *   - Prefetchable BAR → write-combine (pgprot_writecombine): allows
- *     the CPU to coalesce writes for better throughput on bulk data BARs.
- *   - Non-prefetchable BAR → device/uncached (pgprot_device): strict
- *     ordering for control registers.
+ * The mapping is always device/uncached (pgprot_device), regardless of
+ * the BAR's prefetchable flag; see the file header for why.
  *
  * Return: 0 on success, negative errno on failure.
  */
@@ -167,7 +162,6 @@ static int slash_bar_dmabuf_mmap(struct dma_buf *dmabuf, struct vm_area_struct *
     struct slash_bar_dmabuf_data *priv = dmabuf->priv;
     unsigned long size = vma->vm_end - vma->vm_start;
     u64 offset = (u64)vma->vm_pgoff << PAGE_SHIFT;
-    bool wc;
 
     /* Ensure the requested range lies fully within the BAR. */
     if (offset > priv->len || size > priv->len - offset)
@@ -184,16 +178,14 @@ static int slash_bar_dmabuf_mmap(struct dma_buf *dmabuf, struct vm_area_struct *
     slash_vm_flags_set(vma, VM_PFNMAP | VM_IO | VM_DONTDUMP |
                             VM_DONTEXPAND | VM_DONTCOPY);
 
-    wc = !!(pci_resource_flags(priv->pdev, priv->bar_number) & IORESOURCE_PREFETCH);
-    vma->vm_page_prot = wc ? pgprot_writecombine(vma->vm_page_prot)
-                           : pgprot_device(vma->vm_page_prot);
+    vma->vm_page_prot = pgprot_device(vma->vm_page_prot);
 
     vma->vm_ops = &slash_bar_dmabuf_vm_ops;
     vma->vm_private_data = priv;
 
     dev_dbg(&priv->pdev->dev,
-            "slash: mmap BAR%d wc=%d pgoff=0x%lx len=0x%lx (fault-based)\n",
-            priv->bar_number, wc, vma->vm_pgoff, size);
+            "slash: mmap BAR%d uncached pgoff=0x%lx len=0x%lx (fault-based)\n",
+            priv->bar_number, vma->vm_pgoff, size);
 
     return 0;
 }
