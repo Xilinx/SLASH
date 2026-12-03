@@ -237,6 +237,110 @@ def write_system_map_clock_hz(system_map_path: Path, new_clock_hz: int) -> None:
     tree.write(system_map_path, encoding="utf-8", xml_declaration=True)
 
 
+def read_system_map_int(system_map_path: Path, tag: str) -> Optional[int]:
+    if not system_map_path.exists():
+        return None
+    try:
+        node = ET.parse(system_map_path).getroot().find(tag)
+    except ET.ParseError:
+        return None
+    if node is None or node.text is None:
+        return None
+    try:
+        return int(node.text.strip())
+    except ValueError:
+        return None
+
+
+def write_system_map_int(system_map_path: Path, tag: str, value: int) -> None:
+    tree = ET.parse(system_map_path)
+    root = tree.getroot()
+    node = root.find(tag)
+    if node is None:
+        node = ET.SubElement(root, tag)
+    node.text = str(int(value))
+    try:
+        ET.indent(tree, space="  ")
+    except AttributeError:
+        pass
+    tree.write(system_map_path, encoding="utf-8", xml_declaration=True)
+
+
+def read_clock_slacks(path: Path) -> dict[str, tuple[float, float]]:
+    """Read the RM build's per-clock slack file.
+
+    Each line is ``<role> <clock> <period_ns> <wns_ns>``. Returns role -> (period_ns, wns_ns),
+    keeping the worst slack when a role has several clocks. Missing or malformed files give {}.
+    """
+    out: dict[str, tuple[float, float]] = {}
+    if path is None or not path.is_file():
+        return out
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        parts = line.split()
+        if len(parts) != 4:
+            continue
+        try:
+            period_ns, wns_ns = float(parts[2]), float(parts[3])
+        except ValueError:
+            continue
+        if period_ns <= 0:
+            continue
+        role = parts[0]
+        if role not in out or wns_ns < out[role][1]:
+            out[role] = (period_ns, wns_ns)
+    return out
+
+
+def read_clock_names(path: Path) -> dict[str, list[str]]:
+    """role -> the clock names the RM build listed for it in its per-clock slack file."""
+    out: dict[str, list[str]] = {}
+    if path is None or not path.is_file():
+        return out
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        parts = line.split()
+        if len(parts) == 4:
+            out.setdefault(parts[0], []).append(parts[1])
+    return out
+
+
+# Every HBM port needs 256 bit x 400 MHz at the boundary for its 12.8 GB/s.
+HBM_FULL_BANDWIDTH_BOUNDARY_HZ = 400_000_000
+
+
+def apply_boundary_clock_cap(*, system_map_path: Path, clock_slack_path: Path) -> Optional[int]:
+    """Record the HBM boundary clock frequency the RM achieved (a shell with the HBM strip).
+
+    The RM is implemented against the shell's nominal boundary period, so the recorded frequency is
+    that nominal frequency, lowered when the boundary clock has negative slack. VRT programs the
+    boundary clock wizard with it. Returns the recorded frequency, or None when the build reported
+    no boundary clock.
+    """
+    slacks = read_clock_slacks(clock_slack_path)
+    if "boundary" not in slacks:
+        logger.warning("No boundary clock slack in %s; BoundaryClockFrequency not recorded",
+                       clock_slack_path)
+        return None
+    period_ns, wns_ns = slacks["boundary"]
+    nominal_hz = int(round(1e9 / period_ns))
+    computed = compute_max_freq_hz_from_wns(wns_ns, base_freq_hz=nominal_hz)
+    if computed is None:
+        logger.warning(
+            "Invalid boundary clock slack (period %s ns, WNS %s ns)", period_ns, wns_ns)
+        return None
+    final_hz = min(nominal_hz, computed)
+    write_system_map_int(system_map_path, "BoundaryClockFrequency", final_hz)
+    logger.info("Boundary clock: nominal %d Hz, WNS %.3f ns -> BoundaryClockFrequency %d Hz",
+                nominal_hz, wns_ns, final_hz)
+    if final_hz < HBM_FULL_BANDWIDTH_BOUNDARY_HZ:
+        print(
+            "WARNING: HBM boundary clock below 400 MHz: each HBM port is limited to "
+            f"{32 * final_hz / 1e9:.2f} GB/s instead of 12.8 GB/s "
+            f"(boundary clock {final_hz} Hz, WNS(ns)={wns_ns:.3f}).",
+            file=sys.stderr,
+        )
+    return final_hz
+
+
 def _resolve_hw_build_dir(explicit_hw_build_dir: Optional[Path]) -> Optional[Path]:
     if explicit_hw_build_dir is not None:
         return explicit_hw_build_dir.expanduser().resolve()
@@ -301,6 +405,7 @@ def apply_timing_frequency_cap(
     base_freq_hz: Optional[int] = None,
     timing_report: Optional[Path] = None,
     hw_build_dir: Optional[Path] = None,
+    clock_slack_path: Optional[Path] = None,
 ) -> Optional[int]:
     user_clock_hz = read_system_map_clock_hz(system_map_path)
     if user_clock_hz is None:
@@ -341,8 +446,16 @@ def apply_timing_frequency_cap(
         return user_clock_hz
 
     logger.info("Timing report for frequency cap: %s", timing_report)
-    report_text = timing_report.read_text(encoding="utf-8", errors="replace")
-    wns_ns = extract_design_wns_ns(report_text)
+    # The user clock is capped by its own slack when the build wrote per-clock slacks: a design
+    # WNS would let a miss on another clock (the HBM boundary clock) lower the user clock.
+    user_slack = read_clock_slacks(clock_slack_path).get(
+        "user") if clock_slack_path else None
+    if user_slack is not None:
+        wns_ns = user_slack[1]
+    else:
+        report_text = timing_report.read_text(
+            encoding="utf-8", errors="replace")
+        wns_ns = extract_design_wns_ns(report_text)
     if wns_ns is None:
         logger.warning(
             "Could not parse WNS(ns) from timing report %s; keeping user clock_hz=%d", timing_report, user_clock_hz)

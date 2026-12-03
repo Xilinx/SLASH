@@ -306,6 +306,19 @@ int auth_request_clock_op(
 );
 
 /**
+ * @brief Authorize a REGION_OP request.
+ *
+ * STATUS needs the query permission on the device; RESET the design-write permission, since it
+ * stops whatever the loaded design is doing.
+ *
+ * @return 1 if authorized, 0 if denied, <0 on internal error.
+ */
+int auth_request_region_op(
+    struct client *client,
+    const struct vrtd_req_region_op *req_body
+);
+
+/**
  * @brief Authorize a GET_SENSOR_INFO request.
  *
  * Checks that the client's role permits querying sensor information

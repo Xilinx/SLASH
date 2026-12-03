@@ -444,6 +444,15 @@ private:
      * @throws vrtd::Error on error.
      */
     std::vector<SensorEntry> getSensorInfo(const Device& device) const;
+
+    /**
+     * @internal Read the HBM strip state or reset the user region (vrtd_region_op).
+     *
+     * @param device Device to operate on.
+     * @param op     One of vrtd_region_op.
+     * @throws vrtd::Error on error.
+     */
+    RegionStatus regionOp(const Device& device, uint8_t op) const;
 };
 
 }

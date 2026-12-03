@@ -46,6 +46,7 @@ class XMLParser {
     xmlNode* workingNode;  ///< Pointer to the current working node in the XML document.
     std::map<std::string, Kernel> kernels;        ///< Map of kernel names to Kernel objects.
     uint64_t clockFrequency;                      ///< The clock frequency of the device.
+    uint64_t boundaryClockFrequency;              ///< HBM boundary clock (compute shell), 0 if absent.
     Platform platform;                            ///< The platform of the device.
     ShellType shellType;                          ///< The required hardware shell type.
     std::vector<QdmaConnection> qdmaConnections;  ///< Vector of QDMA connections.
@@ -80,6 +81,12 @@ class XMLParser {
      * @return The clock frequency of the device.
      */
     uint64_t getClockFrequency();
+
+    /**
+     * @brief Gets the HBM boundary clock frequency the user region was timed for.
+     * @return The frequency in Hz, or 0 when the system map does not record one.
+     */
+    uint64_t getBoundaryClockFrequency();
 
     /**
      * @brief Gets the platform of the device.

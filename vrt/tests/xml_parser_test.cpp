@@ -138,6 +138,30 @@ TEST_F(XMLParserTest, ParseClockFrequency) {
     EXPECT_EQ(parser.getClockFrequency(), 250000000u);
 }
 
+TEST_F(XMLParserTest, ParseBoundaryClockFrequency) {
+    auto path = writeXml(R"(<?xml version="1.0"?>
+<SystemMap>
+  <ClockFrequency>250000000</ClockFrequency>
+  <BoundaryClockFrequency>431034482</BoundaryClockFrequency>
+  <Platform>Hardware</Platform>
+</SystemMap>)");
+    vrt::XMLParser parser(path);
+    parser.parseXML();
+    EXPECT_EQ(parser.getClockFrequency(), 250000000u);
+    EXPECT_EQ(parser.getBoundaryClockFrequency(), 431034482u);
+}
+
+TEST_F(XMLParserTest, BoundaryClockFrequencyAbsentIsZero) {
+    auto path = writeXml(R"(<?xml version="1.0"?>
+<SystemMap>
+  <ClockFrequency>250000000</ClockFrequency>
+  <Platform>Hardware</Platform>
+</SystemMap>)");
+    vrt::XMLParser parser(path);
+    parser.parseXML();
+    EXPECT_EQ(parser.getBoundaryClockFrequency(), 0u);
+}
+
 TEST_F(XMLParserTest, ParsePlatformHardware) {
     auto path = writeXml(R"(<?xml version="1.0"?>
 <SystemMap><Platform>Hardware</Platform></SystemMap>)");

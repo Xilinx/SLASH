@@ -171,7 +171,9 @@ foreach p [get_bd_intf_ports] {
 # connected downstream, so the retarget has to happen first.
 #
 # Only user_clk moves. The AXI interfaces crossing the partition boundary run on
-# static_region_clk at 400 MHz and are locked above; they are untouched by this.
+# static_region_clk and are locked above; they are untouched by this. In the compute shell
+# static_region_clk is the scalable HBM boundary clock: the RM is timed at the shell's nominal
+# boundary frequency and the linker records what it achieved (BoundaryClockFrequency).
 if {$user_clock_hz ne ""} {
     set user_clk_port [get_bd_ports -quiet user_clk]
     if {$user_clk_port eq ""} {
@@ -207,7 +209,8 @@ if {$user_clock_xdc ne ""} {
 }
 
 # Apply the [floorplan] pblocks: child pblocks of pblock_slash, which the static
-# checkpoint brings in, holding the kernels pinned to each SLR. Implementation
+# checkpoint brings in, holding the kernels pinned to each SLR; in the compute
+# shell also the USER_SLR_ASSIGNMENT that keeps the HBM-facing logic in SLR2. Implementation
 # only, and unscoped because it names pblock_slash and full top_i/slash/... paths.
 # LATE, because the checkpoint's own constraints create pblock_slash and then add
 # all of top_i/slash to it, which would pull pinned kernels back to the parent.
@@ -217,6 +220,25 @@ if {$floorplan_xdc ne ""} {
     add_files -fileset constrs_1 -norecurse $floorplan_xdc
     set_property USED_IN {implementation} [get_files $floorplan_xdc]
     set_property PROCESSING_ORDER LATE [get_files $floorplan_xdc]
+}
+
+# Where the control path crosses SLRs is decided before placement, not left to the placer: see
+# ctrl_slr_pre_place.tcl (the AXI-Lite pipes cross on a flop-to-flop hop).
+# The control NoC port's SLR comes from the static (ctrl_noc_slr.txt beside its checkpoint): the
+# RM's NoC cells are only placed during place_design. A copy of the hook with that SLR at its top
+# is what the run sources.
+set ctrl_slr_src [file join [file dirname [file normalize [info script]]] ctrl_slr_pre_place.tcl]
+if {[file exists $ctrl_slr_src]} {
+    set ctrl_slr_hint ""
+    set ctrl_slr_file [file join [file dirname [file normalize $static_shell_dcp]] ctrl_noc_slr.txt]
+    if {[file exists $ctrl_slr_file]} {
+        set fh [open $ctrl_slr_file r]; set ctrl_slr_hint [string trim [read $fh]]; close $fh
+    }
+    set ctrl_slr_tcl [file join $rm_work_dir ctrl_slr_pre_place.tcl]
+    set fh [open $ctrl_slr_src r]; set body [read $fh]; close $fh
+    set fh [open $ctrl_slr_tcl w]; puts $fh "set slash_ctrl_slr_hint {$ctrl_slr_hint}"; puts $fh $body; close $fh
+    puts "Control-path SLR hook: $ctrl_slr_tcl (static control NoC SLR: '$ctrl_slr_hint')"
+    set_property STEPS.PLACE_DESIGN.TCL.PRE $ctrl_slr_tcl [get_runs impl_1]
 }
 
 launch_runs "${slash_rm_name}_synth_1" -jobs $jobs
@@ -230,7 +252,75 @@ launch_runs impl_1 -jobs $jobs
 wait_on_run impl_1
 open_run impl_1
 
+# The SLR the control-path hook assumed must be where the NoC put the control port.
+if {[info exists ctrl_slr_hint] && $ctrl_slr_hint ne ""} {
+    set nsu [lindex [get_cells -quiet -hierarchical -filter {NAME =~ top_i/slash/axi_noc_0/* && REF_NAME =~ NOC_NSU*}] 0]
+    set nsu_slr [expr {$nsu eq "" ? "" : [get_slrs -quiet -of_objects [get_sites -quiet [get_property -quiet LOC $nsu]]]}]
+    if {$nsu_slr ne "SLR$ctrl_slr_hint"} {
+        puts "CRITICAL WARNING: control NoC port placed in '$nsu_slr', the static's ctrl_noc_slr.txt says SLR$ctrl_slr_hint: the control-path SLR crossing was planned for the wrong SLR"
+    } else {
+        puts "Control NoC port in $nsu_slr, as planned"
+    }
+}
+
+# A module that misses timing by a little gets one more try before the linker settles for a lower
+# clock: post-route physical optimisation, which often recovers the last few hundred picoseconds,
+# and a hold fix. Only the module's own cells change (the static region is locked); the routed
+# checkpoint is rewritten so that pr_verify and the probes see the improved design. Further than
+# timing_retry_limit_ns away, a retry would not close the gap and only costs time.
+set timing_retry_limit_ns -0.5
+set routed_dcp_run [file join $rm_work_dir "${slash_proj_name}.runs" "impl_1" "top_wrapper_routed.dcp"]
+proc _slash_worst {kind} {
+    set path [get_timing_paths -quiet -$kind -max_paths 1 -nworst 1]
+    if {$path eq ""} { return 0.0 }
+    return [get_property SLACK $path]
+}
+set wns [_slash_worst setup]
+set whs [_slash_worst hold]
+if {($wns < 0 && $wns >= $timing_retry_limit_ns) || $whs < 0} {
+    puts "TIMING_RETRY: WNS $wns ns, WHS $whs ns: post-route phys_opt_design"
+    phys_opt_design -directive AggressiveExplore
+    if {[_slash_worst hold] < 0} {
+        route_design -directive Explore
+    }
+    puts "TIMING_RETRY: now WNS [_slash_worst setup] ns, WHS [_slash_worst hold] ns"
+    write_checkpoint -force $routed_dcp_run
+} elseif {$wns < 0} {
+    puts "TIMING_RETRY: WNS $wns ns is beyond $timing_retry_limit_ns ns, no retry"
+}
+
+# The failing setup paths, for the linker to tell the user which of them are in their kernels and
+# which in the logic the linker added: "<clock> <slack_ns> <startpoint pin> <endpoint pin>" per
+# line, at most 1000.
+set failing_paths_file [file join $rm_work_dir "failing_paths_${proj_name}.txt"]
+set failing_fh [open $failing_paths_file w]
+foreach path [get_timing_paths -quiet -setup -max_paths 1000 -nworst 1 -slack_lesser_than 0] {
+    set clk [get_property ENDPOINT_CLOCK $path]
+    puts $failing_fh "$clk [get_property SLACK $path] [get_property STARTPOINT_PIN $path] [get_property ENDPOINT_PIN $path]"
+}
+close $failing_fh
+
 report_timing_summary -delay_type min_max -check_timing_verbose -max_paths 1 -input_pins -routable_nets -file $timing_report_file
+
+# Worst setup slack of each clock that enters the RM, for the linker's per-clock frequency cap:
+# "<role> <clock> <period_ns> <wns_ns>" per line. user is the user clock (the user_clk override);
+# boundary is static_region_clk, which in the compute shell is the scalable HBM boundary clock and
+# stays constrained at the shell's nominal period. A clock with no timed paths is left out.
+set clock_slack_file [file join $rm_work_dir "clock_slack_${proj_name}.txt"]
+set clock_slack_fh [open $clock_slack_file w]
+foreach {role pin} {user top_i/slash/user_clk boundary top_i/slash/static_region_clk} {
+    if {$role eq "user" && [get_clocks -quiet user_clk] ne ""} {
+        set clks [get_clocks user_clk]
+    } else {
+        set clks [get_clocks -quiet -of_objects [get_nets -quiet -of_objects [get_pins -quiet $pin]]]
+    }
+    foreach clk $clks {
+        set path [get_timing_paths -quiet -setup -max_paths 1 -nworst 1 -group $clk]
+        if {$path eq ""} { continue }
+        puts $clock_slack_fh "$role $clk [get_property PERIOD $clk] [get_property SLACK $path]"
+    }
+}
+close $clock_slack_fh
 
 set partial_pdi [file join $artifact_out_dir "top_i_slash_slash_${proj_name}_inst_0_partial.pdi"]
 write_device_image -cell top_i/slash -force $partial_pdi

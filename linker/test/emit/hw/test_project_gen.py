@@ -286,5 +286,24 @@ def test_floorplan_xdc_reaches_the_slash_rm_build_only_when_pinned(monkeypatch, 
     xdc = Path(argvs[-1][argvs[-1].index("--floorplan-xdc") + 1])
     text = xdc.read_text()
     assert "create_pblock pblock_slash_slr2" in text
-    assert "[get_cells -quiet {top_i/slash/perf_0 top_i/slash/rst_repl_slr2}]" in text
+    assert ("[get_cells -quiet {top_i/slash/perf_0 top_i/slash/rst_leaf_perf_0 "
+            "top_i/slash/rst_repl_slr2}]") in text
     assert "perf_1" not in text
+
+
+@pytest.mark.parametrize("shell", [ShellType.COMPUTE, ShellType.SERVICE])
+def test_static_has_hbm_strip_reads_the_installed_default_rm(monkeypatch, tmp_path, shell):
+    bd = tmp_path / "slash_base.bd"
+    monkeypatch.setattr(project_gen.resources, "files",
+                        lambda package: tmp_path)
+    bd.write_text('{"vlnv": "xilinx.com:ip:axi_register_slice:2.1"}')
+    assert not project_gen.static_has_hbm_strip(shell)
+    bd.write_text('{"vlnv": "amd.com:slash:hbm_strip_bnd:1.0"}')
+    assert project_gen.static_has_hbm_strip(shell)
+
+
+def test_static_has_hbm_strip_is_false_without_an_installed_shell(monkeypatch):
+    def missing(package):
+        raise ModuleNotFoundError(package)
+    monkeypatch.setattr(project_gen.resources, "files", missing)
+    assert not project_gen.static_has_hbm_strip(ShellType.SERVICE)

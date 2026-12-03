@@ -70,6 +70,8 @@
 #include <systemd/sd-journal.h>
 
 #include "utils.h"
+#include "hbm_strip.h"
+#include "shell_build_id.h"
 
 /*
  * Xilinx Clocking Wizard AXI register offsets.
@@ -1303,7 +1305,11 @@ int clock_driver_get_service_region_rate_hz(struct clock_driver *clk, uint32_t *
  *                       actual achieved frequency in Hz.
  * @return 0 on success, -1 on error (logged).
  */
-int clock_driver_set_service_region_rate_hz(struct clock_driver *clk, uint32_t *rate_hz_inout)
+int clock_driver_set_service_region_rate_hz(
+    struct clock_driver *clk,
+    uint32_t *rate_hz_inout,
+    bool no_exceed
+)
 {
     if (clock_driver_check_wizard_bounds(clk, CLOCK_DRIVER_SERVICE_REGION_WIZARD_OFFSET) != 0) {
         LOG(LOG_ERR, "clock_driver: service region wizard bounds check failed: %m");
@@ -1314,7 +1320,7 @@ int clock_driver_set_service_region_rate_hz(struct clock_driver *clk, uint32_t *
         CLOCK_DRIVER_SERVICE_REGION_WIZARD_OFFSET,
         CLOCK_DRIVER_WIZARD_CLKOUT_ID,
         rate_hz_inout,
-        false
+        no_exceed
     );
     if (ret != 0) {
         LOG(
@@ -1322,6 +1328,71 @@ int clock_driver_set_service_region_rate_hz(struct clock_driver *clk, uint32_t *
             "clock_driver: failed to set service region frequency request_hz=%u: %m",
             (rate_hz_inout != NULL) ? *rate_hz_inout : 0u
         );
+    }
+    return ret;
+}
+
+/*
+ * The wizard of the HBM boundary clock: the service-region wizard on the compute shell, a wizard of
+ * its own on a service shell with the HBM strip. -1 with errno = ENODEV when there is none.
+ */
+static int clock_driver_boundary_wizard_offset(struct clock_driver *clk, uint32_t *offset_out)
+{
+    enum vrtd_shell_type shell = build_id_read_shell(clk->bar);
+    if (shell == VRTD_SHELL_COMPUTE) {
+        *offset_out = CLOCK_DRIVER_SERVICE_REGION_WIZARD_OFFSET;
+        return 0;
+    }
+    if (shell == VRTD_SHELL_SERVICE && hbm_strip_present(clk->bar)) {
+        *offset_out = CLOCK_DRIVER_SERVICE_SHELL_BOUNDARY_WIZARD_OFFSET;
+        return 0;
+    }
+    errno = ENODEV;
+    return -1;
+}
+
+int clock_driver_get_boundary_rate_hz(struct clock_driver *clk, uint32_t *rate_hz_out)
+{
+    uint32_t off;
+    if (rate_hz_out == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (clock_driver_boundary_wizard_offset(clk, &off) != 0 ||
+        clock_driver_check_wizard_bounds(clk, off) != 0) {
+        return -1;
+    }
+    uint64_t rate = 0;
+    enum clock_read status = clock_driver_get_rate_hz(clk, off, CLOCK_DRIVER_WIZARD_CLKOUT_ID, &rate);
+    if (status == CLOCK_READ_FAULT) {
+        LOG(LOG_ERR, "clock_driver: boundary clock wizard registers unreadable");
+        errno = EIO;
+        return -1;
+    }
+    *rate_hz_out = (uint32_t)rate;
+    return 0;
+}
+
+int clock_driver_set_boundary_rate_hz(
+    struct clock_driver *clk,
+    uint32_t *rate_hz_inout,
+    bool no_exceed
+)
+{
+    uint32_t off;
+    if (clock_driver_boundary_wizard_offset(clk, &off) != 0) {
+        LOG(LOG_NOTICE, "clock_driver: this shell has no HBM boundary clock");
+        return -1;
+    }
+    if (clock_driver_check_wizard_bounds(clk, off) != 0) {
+        LOG(LOG_ERR, "clock_driver: boundary clock wizard bounds check failed: %m");
+        return -1;
+    }
+    int ret = clock_driver_try_set_rate_hz(clk, off, CLOCK_DRIVER_WIZARD_CLKOUT_ID, rate_hz_inout,
+                                           no_exceed);
+    if (ret != 0) {
+        LOG(LOG_WARNING, "clock_driver: failed to set boundary clock request_hz=%u: %m",
+            (rate_hz_inout != NULL) ? *rate_hz_inout : 0u);
     }
     return ret;
 }
