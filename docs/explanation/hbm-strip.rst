@@ -290,7 +290,10 @@ Rules from the trial builds:
 * **The HBM-facing user logic must stay in SLR2.** The SLR1/SLR2 boundary has 18,870 SLLs. If the
   placer's first SLR partition puts the logic behind several ports in SLR1, placement fails. The
   shell constraints set ``USER_SLR_ASSIGNMENT SLR2`` on the default RM's HBM kernels and their
-  interconnect, and user designs need the same for the logic behind each HBM port.
+  interconnect, and the linker does the same for every user design: each kernel instance with a
+  port on ``HBM<n>`` and its ``hbm_sc_*`` interconnect (``floorplan.xdc``). The assignment is
+  soft; an instance pinned with ``slr=`` in ``[floorplan]`` keeps its pin (see
+  :doc:`/howto/floorplan-kernels`).
 * **The strip has to fit its band with margin.** A hard pblock that is too full is not an error:
   the placer silently spreads the excess outside it. An early strip with skid buffers on the NMU
   side needed 195k flip-flops in a band of 256k and ended up partly outside the band.
