@@ -83,6 +83,9 @@ bool hbm_strip_present(const struct slash_bar_file *bar);
 /**
  * @brief Quiesce the strip: BLOCK, wait, FORCE, wait, FIFO_RST.
  *
+ * A strip that is already forced skips BLOCK and its wait and goes straight to FORCE: it is never
+ * unforced on the way, so the user region cannot complete write bursts the NMUs are still owed.
+ *
  * When the user region does not return its outstanding responses within @p timeout_ms (kernels
  * still running, or a broken RM), the strip is forced anyway: FORCE does not depend on the user
  * region. The strip is left forced and in reset in every case, so the user region is isolated
@@ -114,18 +117,31 @@ int hbm_strip_read_status(const struct slash_bar_file *bar, struct hbm_strip_sta
  * @brief Reset the user region: quiesce the strip (and, with it, the region's own NoC ports),
  *        hold the region in reset for HBM_STRIP_REGION_RESET_US, then release the strip.
  *
- * The strip is released only when the NMUs drained; otherwise it stays forced, as after a failed
- * quiesce. A strip without RGN_RST (register set 0) cannot reset the region.
+ * The strip is released only when the NMUs drained and @p release is true; otherwise it stays
+ * forced. vrtd passes release = false while the user region is untrusted (a design write that has
+ * not completed successfully). A strip without RGN_RST (register set 0) cannot reset the region.
  *
  * @return 0 on success; -1 with errno = ENODEV without a strip, ENOTSUP without RGN_RST,
  *         ETIMEDOUT / EIO as hbm_strip_quiesce().
  */
-int hbm_strip_region_reset(const struct slash_bar_file *bar, unsigned int timeout_ms);
+int hbm_strip_region_reset(const struct slash_bar_file *bar, unsigned int timeout_ms, bool release);
 
 /**
  * @brief Release the strip: clear FIFO_RST, then FORCE and BLOCK.
  * @return 0 on success (or no strip), -1 with errno = EIO when the registers do not answer.
  */
 int hbm_strip_release(const struct slash_bar_file *bar);
+
+/**
+ * @brief Release the strip after a quiesce, unless the user region is untrusted.
+ *
+ * vrtd marks a device's user region untrusted from the moment a design write is submitted until
+ * it completes successfully (struct device::hbm_region_untrusted). Only a successful write may
+ * reconnect such a region to the NMUs; anything else that quiesces the strip (a clock change, a
+ * region reset) leaves it forced.
+ *
+ * @return 0 when released, or left forced on purpose; -1 as hbm_strip_release().
+ */
+int hbm_strip_release_if_trusted(const struct slash_bar_file *bar, bool region_untrusted);
 
 #endif /* VRTD_HBM_STRIP_H */

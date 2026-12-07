@@ -21,6 +21,7 @@
 #include <gtest/gtest.h>
 
 #include <cerrno>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -138,23 +139,68 @@ TEST(HbmStripTest, RegisterSet0IgnoresTheRegionDrainedBit) {
 TEST(HbmStripTest, RegionResetNeedsRegisterSet1) {
     FakeBar bar(HBM_STRIP_ID, kAllDrained);
     errno = 0;
-    EXPECT_EQ(hbm_strip_region_reset(bar.get(), 5), -1);
+    EXPECT_EQ(hbm_strip_region_reset(bar.get(), 5, true), -1);
     EXPECT_EQ(errno, ENOTSUP);
     EXPECT_EQ(bar.ctrl(), 0u);  // nothing touched
 }
 
 TEST(HbmStripTest, RegionResetEndsWithTheStripReleased) {
     FakeBar bar(HBM_STRIP_ID, kAllDrained | HBM_STRIP_STATUS_REGION_DRAINED, kLen, kConfigSet1);
-    EXPECT_EQ(hbm_strip_region_reset(bar.get(), 5), 0);
+    EXPECT_EQ(hbm_strip_region_reset(bar.get(), 5, true), 0);
     EXPECT_EQ(bar.ctrl(), 0u);
 }
 
 TEST(HbmStripTest, RegionResetLeavesTheStripForcedWhenTheNmusDoNotDrain) {
     FakeBar bar(HBM_STRIP_ID, HBM_STRIP_STATUS_BND_DRAINED, kLen, kConfigSet1);
     errno = 0;
-    EXPECT_EQ(hbm_strip_region_reset(bar.get(), 5), -1);
+    EXPECT_EQ(hbm_strip_region_reset(bar.get(), 5, true), -1);
     EXPECT_EQ(errno, ETIMEDOUT);
     EXPECT_EQ(bar.ctrl(), kQuiesced);  // reset released, strip still forced
+}
+
+TEST(HbmStripTest, QuiesceOfAForcedStripNeverUnforcesIt) {
+    // A strip left forced (a failed load, or NMUs that did not drain). BLOCK alone would clear
+    // FORCE and let the user region complete the write bursts the NMUs are still owed; the quiesce
+    // must go straight to FORCE. The boundary side never drains here, so a BLOCK-only step would
+    // wait out its whole timeout: the quiesce returning well before it shows the step was skipped.
+    FakeBar bar(HBM_STRIP_ID, HBM_STRIP_STATUS_HBM_DRAINED | HBM_STRIP_STATUS_FORCED);
+    bar.set(HBM_STRIP_REG_CTRL, kQuiesced);
+    const unsigned int timeout_ms = 500;
+    auto t0 = std::chrono::steady_clock::now();
+    EXPECT_EQ(hbm_strip_quiesce(bar.get(), timeout_ms), 0);
+    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - t0).count();
+    EXPECT_LT(ms, timeout_ms / 2);
+    EXPECT_EQ(bar.ctrl(), kQuiesced);
+}
+
+TEST(HbmStripTest, AfterAFailedDesignWriteAClockChangeLeavesTheStripForced) {
+    // vrtd: the design write quiesces the strip and marks the region untrusted; the write fails;
+    // a clock change then quiesces again (the NMUs drain) and must not release.
+    FakeBar bar(HBM_STRIP_ID, kAllDrained);
+    ASSERT_EQ(hbm_strip_quiesce(bar.get(), 5), 0);  // design write
+    const bool untrusted = true;                     // write submitted, then failed
+    ASSERT_EQ(hbm_strip_quiesce(bar.get(), 5), 0);  // clock change
+    EXPECT_EQ(hbm_strip_release_if_trusted(bar.get(), untrusted), 0);
+    EXPECT_EQ(bar.ctrl(), 0x7u);
+    EXPECT_EQ(bar.ctrl(), kQuiesced);
+}
+
+TEST(HbmStripTest, AfterASuccessfulDesignWriteAClockChangeReleasesTheStrip) {
+    // A write that completed clears the flag; the clock set libvrt does after a load releases,
+    // also when the write's own quiesce had timed out and left the strip forced.
+    FakeBar bar(HBM_STRIP_ID, kAllDrained);
+    bar.set(HBM_STRIP_REG_CTRL, kQuiesced);
+    ASSERT_EQ(hbm_strip_quiesce(bar.get(), 5), 0);
+    EXPECT_EQ(hbm_strip_release_if_trusted(bar.get(), false), 0);
+    EXPECT_EQ(bar.ctrl(), 0u);
+}
+
+TEST(HbmStripTest, RegionResetOfAnUntrustedRegionLeavesTheStripForced) {
+    FakeBar bar(HBM_STRIP_ID, kAllDrained | HBM_STRIP_STATUS_REGION_DRAINED, kLen, kConfigSet1);
+    bar.set(HBM_STRIP_REG_CTRL, kQuiesced);  // left forced by a failed design write
+    EXPECT_EQ(hbm_strip_region_reset(bar.get(), 5, false), 0);
+    EXPECT_EQ(bar.ctrl(), kQuiesced);  // region reset done, strip still forced
 }
 
 TEST(HbmStripTest, StatusReportsStalledPortsFromRegisterSet1) {

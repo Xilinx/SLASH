@@ -81,6 +81,11 @@ struct device {
     enum vrtd_shell_type current_shell;
     /** @brief Whether vrtd believes this device was booted from a JTAG-loaded image. */
     bool jtag;
+    /** @brief The user region may be partly written: a design write was submitted and has not
+     *  completed successfully. While set, nothing but a successful design write releases the HBM
+     *  strip (clock operations and region resets leave it forced). In-memory only; a reset of the
+     *  shell creates a new device with a fresh region. */
+    bool hbm_region_untrusted;
 };
 
 /**

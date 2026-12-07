@@ -105,14 +105,18 @@ int hbm_strip_quiesce(const struct slash_bar_file *bar, unsigned int timeout_ms)
     volatile uint32_t *regs = hbm_strip_regs(bar);
     uint32_t status = 0;
 
-    /* 1. No new AW/AR; let the user region collect the responses it is owed. */
-    if (hbm_strip_ctrl(regs, HBM_STRIP_CTRL_BLOCK) != 0) {
-        return -1;
-    }
-    if (!hbm_strip_wait(regs, HBM_STRIP_STATUS_BND_DRAINED, timeout_ms, &status)) {
-        LOG(LOG_NOTICE,
-            "hbm_strip: user region still has HBM transactions outstanding after %u ms "
-            "(STATUS 0x%x); forcing", timeout_ms, (unsigned int) status);
+    /* 1. No new AW/AR; let the user region collect the responses it is owed. A strip that is
+     * already forced stays forced: BLOCK alone would hand the W beats the NMUs are still owed
+     * back to the user region, which was cut off for a reason. */
+    if ((hbm_strip_r32(regs, HBM_STRIP_REG_CTRL) & HBM_STRIP_CTRL_FORCE) == 0) {
+        if (hbm_strip_ctrl(regs, HBM_STRIP_CTRL_BLOCK) != 0) {
+            return -1;
+        }
+        if (!hbm_strip_wait(regs, HBM_STRIP_STATUS_BND_DRAINED, timeout_ms, &status)) {
+            LOG(LOG_NOTICE,
+                "hbm_strip: user region still has HBM transactions outstanding after %u ms "
+                "(STATUS 0x%x); forcing", timeout_ms, (unsigned int) status);
+        }
     }
 
     /* 2. The strip finishes what the NMUs hold, whatever the user region does; from register set
@@ -155,6 +159,14 @@ int hbm_strip_release(const struct slash_bar_file *bar)
     return hbm_strip_ctrl(regs, 0);
 }
 
+int hbm_strip_release_if_trusted(const struct slash_bar_file *bar, bool region_untrusted)
+{
+    if (region_untrusted) {
+        return 0;  /* the strip stays as it is: forced, after the quiesce that came before */
+    }
+    return hbm_strip_release(bar);
+}
+
 int hbm_strip_read_status(const struct slash_bar_file *bar, struct hbm_strip_status *out)
 {
     if (!hbm_strip_present(bar) || out == NULL) {
@@ -174,7 +186,7 @@ int hbm_strip_read_status(const struct slash_bar_file *bar, struct hbm_strip_sta
     return 0;
 }
 
-int hbm_strip_region_reset(const struct slash_bar_file *bar, unsigned int timeout_ms)
+int hbm_strip_region_reset(const struct slash_bar_file *bar, unsigned int timeout_ms, bool release)
 {
     if (!hbm_strip_present(bar)) {
         errno = ENODEV;
@@ -204,5 +216,5 @@ int hbm_strip_region_reset(const struct slash_bar_file *bar, unsigned int timeou
         errno = saved_errno;
         return -1;
     }
-    return hbm_strip_release(bar);
+    return release ? hbm_strip_release(bar) : 0;
 }

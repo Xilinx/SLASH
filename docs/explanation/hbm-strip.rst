@@ -174,7 +174,8 @@ itself.
 clock:
 
 #. set BLOCK and wait (up to 100 ms) until every port reports the boundary side drained; if the
-   user region does not return its responses, carry on: FORCE does not need it;
+   user region does not return its responses, carry on: FORCE does not need it. A strip that is
+   already forced skips this step, so it is never unforced on the way;
 #. set FORCE and wait until every port reports the HBM side drained and, with register set 1,
    until the user region's own NoC ports report drained (see `The user region's own NoC ports`_);
 #. set FIFO_RST;
@@ -183,7 +184,10 @@ clock:
 
 The strip is released only when the load succeeded and the NMUs drained. After a failed or
 partial load it stays forced, so whatever was loaded stays disconnected from the NMUs until the
-next successful load. On a shell without a strip (the service shell, older compute shells) the
+next successful load. ``vrtd`` keeps that per device: from the moment a design write is submitted
+until it completes successfully, the region is untrusted, and a clock change or a region reset
+quiesces the strip but does not release it. A clock change requested while a design write is in
+progress is refused (BUSY), as a region reset is. On a shell without a strip (the service shell, older compute shells) the
 ID register does not match and ``vrtd`` skips the sequence.
 
 ``vrtd`` is the only owner of this sequence. A partial loaded any other way (over JTAG, from the
@@ -219,7 +223,8 @@ Region reset and stall detection
 
 RGN_RST holds the user region in reset (it drives the region's reset block,
 ``proc_sys_reset_0``). ``vrtd`` resets a region on request (``VRTD_REQ_REGION_OP``, RESET;
-``vrt::Device::resetRegion()``): quiesce as above, RGN_RST for 1 ms, release. Kernels start over;
+``vrt::Device::resetRegion()``): quiesce as above, RGN_RST for 1 ms, release (not after a
+design write that did not complete: the strip then stays forced). Kernels start over;
 the loaded design stays loaded. This recovers a region whose kernels hung with transactions in
 flight without loading it again.
 

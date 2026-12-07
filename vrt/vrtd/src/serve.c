@@ -1494,6 +1494,7 @@ static int client_finalize_pending_design_write(struct client *client)
                 (unsigned int)client->uid, (unsigned long long)client->conn_id);
             /* The new user region is in place: reconnect it to the HBM NMUs. After a failed or
              * partial load the strip stays forced, keeping whatever was loaded off the NMUs. */
+            d->hbm_region_untrusted = false;
             if (client->pending_design_write_strip_release && d->clock_driver != NULL &&
                 hbm_strip_release(d->clock_driver->bar) != 0) {
                 LOG(LOG_ERR, "Design write: failed to release the HBM strip: %m");
@@ -1916,9 +1917,10 @@ static uint16_t client_handle_request_design_write(
     int fd = client->in_fd;
     ret = design_writer_submit_fd_async(d->design_writer, fd);
     if (ret != 0) {
-        /* Nothing was loaded: the old region is intact and can be reconnected. */
+        /* Nothing was loaded: the old region is as it was and can be reconnected, unless an
+         * earlier write already left it untrusted. */
         if (strip_release && d->clock_driver != NULL) {
-            (void) hbm_strip_release(d->clock_driver->bar);
+            (void) hbm_strip_release_if_trusted(d->clock_driver->bar, d->hbm_region_untrusted);
         }
         if (design_writer_is_busy(d->design_writer)) {
             LOG(LOG_NOTICE, "design_write: writer busy for device %u", (unsigned int)req_body->dev_number);
@@ -1931,6 +1933,9 @@ static uint16_t client_handle_request_design_write(
     /* The design writer now owns the fd; clear our reference. */
     client->in_fd = -1;
     client->have_in_fd = false;
+
+    /* From here until the write completes successfully the region may be partly written. */
+    d->hbm_region_untrusted = true;
 
     /*
      * Enter the async-waiting state.  client_handle_request() will see
@@ -3253,8 +3258,9 @@ static uint16_t client_handle_request_buffer_close(
  * Handles VRTD_REQ_REGION_OP -- reads the HBM strip's state, or resets the user region.
  *
  * RESET quiesces the strip (and with it the guards of the region's own NoC ports), holds the
- * region in reset and releases the strip (hbm_strip_region_reset); it is refused while a design
- * write is in progress. Both operations answer with the strip's registers afterwards, all zero
+ * region in reset and releases the strip (hbm_strip_region_reset), unless the region is from a
+ * design write that did not complete (hbm_region_untrusted): then the strip stays forced. It is
+ * refused while a design write is in progress. Both operations answer with the strip's registers afterwards, all zero
  * on a shell without a strip.
  *
  * Auth: auth_request_region_op (STATUS: query; RESET: design write).
@@ -3306,7 +3312,12 @@ static uint16_t client_handle_request_region_op(
         if (d->design_writer != NULL && design_writer_is_busy(d->design_writer)) {
             return VRTD_RET_BUSY;
         }
-        if (hbm_strip_region_reset(bar, HBM_STRIP_DRAIN_TIMEOUT_MS) != 0) {
+        if (d->hbm_region_untrusted) {
+            LOG(LOG_NOTICE, "region_op: the user region of device %u is from a design write that "
+                "did not complete; it is reset but the HBM strip stays forced",
+                (unsigned int)req_body->dev_number);
+        }
+        if (hbm_strip_region_reset(bar, HBM_STRIP_DRAIN_TIMEOUT_MS, !d->hbm_region_untrusted) != 0) {
             int e = errno;
             LOG(LOG_ERR, "region_op: user region reset of device %u failed: %s",
                 (unsigned int)req_body->dev_number, strerror(e));
@@ -3347,7 +3358,16 @@ static bool clock_op_strip_quiesce(struct device *d)
 
 static void clock_op_strip_release(struct device *d, bool quiesced)
 {
-    if (quiesced && hbm_strip_release(d->clock_driver->bar) != 0) {
+    /* A region a design write did not complete stays off the NMUs; only a successful write
+     * reconnects it. */
+    if (!quiesced) {
+        return;
+    }
+    if (d->hbm_region_untrusted && hbm_strip_present(d->clock_driver->bar)) {
+        LOG(LOG_NOTICE, "clock_op: the user region is from a design write that did not "
+            "complete; the HBM strip stays forced");
+    }
+    if (hbm_strip_release_if_trusted(d->clock_driver->bar, d->hbm_region_untrusted) != 0) {
         LOG(LOG_ERR, "clock_op: failed to release the HBM strip: %m");
     }
 }
@@ -3401,6 +3421,15 @@ static uint16_t client_handle_request_clock_op(
     if (d == NULL || d->clock_driver == NULL) {
         LOG(LOG_NOTICE, "clock_op: device %u has no clock driver", (unsigned int)req_body->dev_number);
         return VRTD_RET_NOEXIST;
+    }
+
+    /* A clock change quiesces and releases the HBM strip, which a design write in progress holds
+     * forced. */
+    if (req_body->op != VRTD_CLOCK_OP_GET && d->design_writer != NULL &&
+        design_writer_is_busy(d->design_writer)) {
+        LOG(LOG_NOTICE, "clock_op: design write in progress on device %u",
+            (unsigned int)req_body->dev_number);
+        return VRTD_RET_BUSY;
     }
 
     uint32_t rate = req_body->rate_hz;
