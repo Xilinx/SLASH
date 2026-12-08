@@ -187,8 +187,11 @@ partial load it stays forced, so whatever was loaded stays disconnected from the
 next successful load. ``vrtd`` keeps that per device: from the moment a design write is submitted
 until it completes successfully, the region is untrusted, and a clock change or a region reset
 quiesces the strip but does not release it. A clock change requested while a design write is in
-progress is refused (BUSY), as a region reset is. On a shell without a strip (the service shell, older compute shells) the
-ID register does not match and ``vrtd`` skips the sequence.
+progress is refused (BUSY), as a region reset is. The flag is not persisted, but the strip's
+control register is: when ``vrtd`` opens a device (at start-up, or after a PCIe rescan) whose
+strip is forced, it treats the region as untrusted, so the strip stays forced until the next
+successful load. On a shell without a strip (the service shell, older compute shells) the ID
+register does not match and ``vrtd`` skips the sequence.
 
 ``vrtd`` is the only owner of this sequence. A partial loaded any other way (over JTAG, from the
 Vivado Hardware Manager) must be wrapped in it by whoever loads it: without it, a partial loaded

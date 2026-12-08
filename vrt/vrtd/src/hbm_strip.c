@@ -97,6 +97,14 @@ bool hbm_strip_present(const struct slash_bar_file *bar)
     return regs != NULL && hbm_strip_r32(regs, HBM_STRIP_REG_ID) == HBM_STRIP_ID;
 }
 
+bool hbm_strip_forced(const struct slash_bar_file *bar)
+{
+    if (!hbm_strip_present(bar)) {
+        return false;
+    }
+    return (hbm_strip_r32(hbm_strip_regs(bar), HBM_STRIP_REG_CTRL) & HBM_STRIP_CTRL_FORCE) != 0;
+}
+
 int hbm_strip_quiesce(const struct slash_bar_file *bar, unsigned int timeout_ms)
 {
     if (!hbm_strip_present(bar)) {

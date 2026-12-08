@@ -84,6 +84,30 @@ TEST(HbmStripTest, DetectsTheStripByItsId) {
     EXPECT_FALSE(hbm_strip_present(nullptr));
 }
 
+TEST(HbmStripTest, ReportsAForcedStripForAFreshlyOpenedDevice) {
+    // vrtd marks a device's region untrusted when it opens a device whose strip is forced: the
+    // strip's CTRL outlives a vrtd restart or a PCIe rescan, the in-memory flag does not.
+    FakeBar forced;
+    forced.set(HBM_STRIP_REG_CTRL, kQuiesced);
+    EXPECT_TRUE(hbm_strip_forced(forced.get()));
+
+    FakeBar force_only;
+    force_only.set(HBM_STRIP_REG_CTRL, HBM_STRIP_CTRL_FORCE);
+    EXPECT_TRUE(hbm_strip_forced(force_only.get()));
+
+    FakeBar released;
+    EXPECT_FALSE(hbm_strip_forced(released.get()));
+
+    FakeBar blocked;
+    blocked.set(HBM_STRIP_REG_CTRL, HBM_STRIP_CTRL_BLOCK);
+    EXPECT_FALSE(hbm_strip_forced(blocked.get()));
+
+    FakeBar no_strip(0xFFFFFFFFu);  // no strip: a CTRL read of all ones must not count as forced
+    no_strip.set(HBM_STRIP_REG_CTRL, 0xFFFFFFFFu);
+    EXPECT_FALSE(hbm_strip_forced(no_strip.get()));
+    EXPECT_FALSE(hbm_strip_forced(nullptr));
+}
+
 TEST(HbmStripTest, QuiesceLeavesTheStripForcedAndInReset) {
     FakeBar bar(HBM_STRIP_ID, kAllDrained);
     EXPECT_EQ(hbm_strip_quiesce(bar.get(), 5), 0);

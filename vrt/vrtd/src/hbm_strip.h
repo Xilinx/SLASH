@@ -81,6 +81,14 @@
 bool hbm_strip_present(const struct slash_bar_file *bar);
 
 /**
+ * @brief Report whether @p bar holds an HBM strip that is forced (CTRL.FORCE set).
+ *
+ * The strip keeps its control register across a vrtd restart and a PCIe remove/rescan, so a
+ * forced strip found when a device is opened may hold a region a failed design write left behind.
+ */
+bool hbm_strip_forced(const struct slash_bar_file *bar);
+
+/**
  * @brief Quiesce the strip: BLOCK, wait, FORCE, wait, FIFO_RST.
  *
  * A strip that is already forced skips BLOCK and its wait and goes straight to FORCE: it is never

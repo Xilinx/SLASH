@@ -41,6 +41,7 @@
 #include "allocator.h"
 #include "clock.h"
 #include "design_writer.h"
+#include "hbm_strip.h"
 #include "hotplug.h"
 #include "shell_build_id.h"
 #include "utils.h"
@@ -304,6 +305,13 @@ static int device_open(struct device **out, const char *path)
      * the value it replaces.
      */
     d->current_shell = build_id_read_shell(d->bar_files[BUILD_ID_BAR_NUMBER]);
+
+    /*
+     * Step 6: Recover whether the user region is trusted. The flag is in memory only, but the
+     * strip's CTRL survives a vrtd restart and a PCIe remove/rescan: a strip found forced may
+     * hold a region a failed design write left behind, so only a successful write releases it.
+     */
+    d->hbm_region_untrusted = hbm_strip_forced(d->clock_driver->bar);
 
     /* Transfer ownership to caller; set local to NULL to prevent cleanup. */
     *out = d;
