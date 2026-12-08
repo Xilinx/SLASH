@@ -39,29 +39,29 @@ set_property SNAPPING_MODE ON [get_pblocks pblock_slash]
 set_property IS_SOFT FALSE [get_pblocks pblock_slash]
 create_pblock pblock_service_layer
 add_cells_to_pblock [get_pblocks pblock_service_layer] [get_cells -quiet [list top_i/service_layer]]
-resize_pblock [get_pblocks pblock_service_layer] -add {SLICE_X0Y525:SLICE_X27Y619 SLICE_X256Y522:SLICE_X363Y524 SLICE_X0Y428:SLICE_X163Y524 SLICE_X244Y428:SLICE_X363Y521 SLICE_X0Y284:SLICE_X363Y427 SLICE_X48Y236:SLICE_X363Y283}
-resize_pblock [get_pblocks pblock_service_layer] -add {BUFGCE_X11Y0:BUFGCE_X12Y23}
+resize_pblock [get_pblocks pblock_service_layer] -add {SLICE_X0Y524:SLICE_X27Y619 SLICE_X256Y522:SLICE_X363Y523 SLICE_X0Y428:SLICE_X163Y523 SLICE_X244Y428:SLICE_X363Y521 SLICE_X0Y284:SLICE_X363Y427 SLICE_X48Y236:SLICE_X363Y283}
+resize_pblock [get_pblocks pblock_service_layer] -add {BUFGCE_X0Y0:BUFGCE_X0Y23 BUFGCE_X11Y0:BUFGCE_X12Y23}
 resize_pblock [get_pblocks pblock_service_layer] -add {BUFG_FABRIC_X4Y48:BUFG_FABRIC_X4Y143 BUFG_FABRIC_X3Y48:BUFG_FABRIC_X3Y119 BUFG_FABRIC_X1Y48:BUFG_FABRIC_X2Y143 BUFG_FABRIC_X0Y72:BUFG_FABRIC_X0Y143}
 resize_pblock [get_pblocks pblock_service_layer] -add {BUFG_GT_X0Y167:BUFG_GT_X1Y48}
 resize_pblock [get_pblocks pblock_service_layer] -add {BUFG_GT_SYNC_X0Y286:BUFG_GT_SYNC_X1Y82}
 resize_pblock [get_pblocks pblock_service_layer] -add {BUFG_PS_X1Y24:BUFG_PS_X1Y47}
 resize_pblock [get_pblocks pblock_service_layer] -add {DCMAC_X0Y2:DCMAC_X1Y0}
 resize_pblock [get_pblocks pblock_service_layer] -add {DPLL_X14Y6:DPLL_X14Y7 DPLL_X3Y8:DPLL_X3Y11 DPLL_X1Y7:DPLL_X1Y7 DPLL_X0Y10:DPLL_X0Y13}
-resize_pblock [get_pblocks pblock_service_layer] -add {DSP58_CPLX_X8Y118:DSP58_CPLX_X11Y262 DSP58_CPLX_X4Y118:DSP58_CPLX_X7Y213 DSP58_CPLX_X0Y118:DSP58_CPLX_X3Y262}
-resize_pblock [get_pblocks pblock_service_layer] -add {DSP_X16Y118:DSP_X23Y262 DSP_X8Y118:DSP_X15Y213 DSP_X0Y118:DSP_X7Y262}
+resize_pblock [get_pblocks pblock_service_layer] -add {DSP58_CPLX_X8Y118:DSP58_CPLX_X11Y261 DSP58_CPLX_X4Y118:DSP58_CPLX_X7Y213 DSP58_CPLX_X0Y118:DSP58_CPLX_X3Y261}
+resize_pblock [get_pblocks pblock_service_layer] -add {DSP_X16Y118:DSP_X23Y261 DSP_X8Y118:DSP_X15Y213 DSP_X0Y118:DSP_X7Y261}
 resize_pblock [get_pblocks pblock_service_layer] -add {GTM_QUAD_X1Y7:GTM_QUAD_X1Y8 GTM_QUAD_X0Y9:GTM_QUAD_X0Y10}
 resize_pblock [get_pblocks pblock_service_layer] -add {GTM_REFCLK_X1Y14:GTM_REFCLK_X1Y17 GTM_REFCLK_X0Y18:GTM_REFCLK_X0Y21}
 resize_pblock [get_pblocks pblock_service_layer] -add {HSC_X0Y1:HSC_X0Y1}
 resize_pblock [get_pblocks pblock_service_layer] -add {ILKNF_X0Y0:ILKNF_X0Y0}
-resize_pblock [get_pblocks pblock_service_layer] -add {IRI_QUAD_X0Y2128:IRI_QUAD_X3Y2507 IRI_QUAD_X67Y2116:IRI_QUAD_X86Y2127 IRI_QUAD_X0Y1740:IRI_QUAD_X48Y2127 IRI_QUAD_X65Y1740:IRI_QUAD_X86Y2115 IRI_QUAD_X29Y1356:IRI_QUAD_X86Y1739 IRI_QUAD_X0Y1164:IRI_QUAD_X244Y1355 IRI_QUAD_X29Y972:IRI_QUAD_X244Y1163}
-resize_pblock [get_pblocks pblock_service_layer] -add {MMCM_X11Y0:MMCM_X12Y0}
+resize_pblock [get_pblocks pblock_service_layer] -add {IRI_QUAD_X0Y2124:IRI_QUAD_X3Y2507 IRI_QUAD_X67Y2116:IRI_QUAD_X86Y2123 IRI_QUAD_X0Y1740:IRI_QUAD_X48Y2123 IRI_QUAD_X65Y1740:IRI_QUAD_X86Y2115 IRI_QUAD_X29Y1356:IRI_QUAD_X86Y1739 IRI_QUAD_X0Y1164:IRI_QUAD_X244Y1355 IRI_QUAD_X29Y972:IRI_QUAD_X244Y1163}
+resize_pblock [get_pblocks pblock_service_layer] -add {MMCM_X0Y0:MMCM_X0Y0 MMCM_X11Y0:MMCM_X12Y0}
 resize_pblock [get_pblocks pblock_service_layer] -add {MRMAC_X0Y3:MRMAC_X1Y1}
 resize_pblock [get_pblocks pblock_service_layer] -add {NOC_NMU512_X3Y5:NOC_NMU512_X3Y10 NOC_NMU512_X2Y5:NOC_NMU512_X2Y8 NOC_NMU512_X0Y5:NOC_NMU512_X1Y10}
 resize_pblock [get_pblocks pblock_service_layer] -add {NOC_NPS_VNOC_X3Y10:NOC_NPS_VNOC_X3Y21 NOC_NPS_VNOC_X2Y10:NOC_NPS_VNOC_X2Y17 NOC_NPS_VNOC_X0Y10:NOC_NPS_VNOC_X1Y21}
 resize_pblock [get_pblocks pblock_service_layer] -add {NOC_NSU512_X3Y5:NOC_NSU512_X3Y10 NOC_NSU512_X2Y5:NOC_NSU512_X2Y8 NOC_NSU512_X0Y5:NOC_NSU512_X1Y10}
-resize_pblock [get_pblocks pblock_service_layer] -add {RAMB18_X10Y120:RAMB18_X16Y265 RAMB18_X6Y120:RAMB18_X9Y215 RAMB18_X1Y120:RAMB18_X5Y265 RAMB18_X0Y144:RAMB18_X0Y311}
-resize_pblock [get_pblocks pblock_service_layer] -add {RAMB36_X10Y60:RAMB36_X16Y132 RAMB36_X6Y60:RAMB36_X9Y107 RAMB36_X1Y60:RAMB36_X5Y132 RAMB36_X0Y72:RAMB36_X0Y155}
-resize_pblock [get_pblocks pblock_service_layer] -add {URAM288_X6Y60:URAM288_X8Y132 URAM288_X4Y60:URAM288_X5Y107 URAM288_X1Y60:URAM288_X3Y132 URAM288_X0Y72:URAM288_X0Y132}
+resize_pblock [get_pblocks pblock_service_layer] -add {RAMB18_X10Y120:RAMB18_X16Y263 RAMB18_X6Y120:RAMB18_X9Y215 RAMB18_X1Y120:RAMB18_X5Y263 RAMB18_X0Y144:RAMB18_X0Y311}
+resize_pblock [get_pblocks pblock_service_layer] -add {RAMB36_X10Y60:RAMB36_X16Y131 RAMB36_X6Y60:RAMB36_X9Y107 RAMB36_X1Y60:RAMB36_X5Y131 RAMB36_X0Y72:RAMB36_X0Y155}
+resize_pblock [get_pblocks pblock_service_layer] -add {URAM288_X6Y60:URAM288_X8Y131 URAM288_X4Y60:URAM288_X5Y107 URAM288_X1Y60:URAM288_X3Y131 URAM288_X0Y72:URAM288_X0Y132}
 resize_pblock [get_pblocks pblock_service_layer] -add {URAM_CAS_DLY_X6Y2:URAM_CAS_DLY_X8Y5 URAM_CAS_DLY_X4Y2:URAM_CAS_DLY_X5Y4 URAM_CAS_DLY_X1Y2:URAM_CAS_DLY_X3Y5 URAM_CAS_DLY_X0Y3:URAM_CAS_DLY_X0Y5}
 set_property SNAPPING_MODE ON [get_pblocks pblock_service_layer]
 set_property IS_SOFT FALSE [get_pblocks pblock_service_layer]

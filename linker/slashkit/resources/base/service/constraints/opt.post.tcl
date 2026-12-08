@@ -51,6 +51,32 @@ foreach {q g loc} {
     puts "opt.post: LOC $loc on $c"
 }
 
+# Each DCMAC clock wizard on the MMCM at the same edge as its GT quads (pblock_service_layer has
+# MMCM_X0Y0 and MMCM_X11Y0:MMCM_X12Y0). DCMAC1's quads are on the left edge; on a right-edge MMCM
+# its input clock, from a BUFG_GT next to the quads, crossed the device along clock-region row 7
+# through the clock tiles of pblock_slash, so a service-layer clock ran through configuration
+# frames that every user-region partial rewrites.
+foreach {q loc} {qsfp_0_n_1 MMCM_X11Y0 qsfp_2_n_3 MMCM_X0Y0} {
+    set c [get_cells -quiet top_i/service_layer/$q/bd_clock_reset_ctrl/clk_wizard_dcmac/inst/clock_primitive_inst/MMCME5_inst]
+    if {[llength $c] != 1} {
+        error "opt.post: DCMAC clock wizard of $q not found (four-port shell)"
+    }
+    set_property LOC $loc $c
+    puts "opt.post: LOC $loc on $c"
+}
+
+# DCMAC1 AXIS clock (clk_out2, 390.625 MHz) rooted in the service layer. Its loads reach clock-region
+# row 7, and with the root the placer picked (X3Y6) the row-7 distribution ran through the clock
+# tiles of pblock_slash in X2Y7/X3Y7. Rooted at X1Y6 the vertical spine stays in columns X0/X1.
+# The placer may still drop USER_CLOCK_ROOT for a pblock conflict, so check the routed clock tiles.
+foreach {q root} {qsfp_2_n_3 X1Y6} {
+    set n [get_nets -quiet top_i/service_layer/$q/bd_clock_reset_ctrl/clk_wizard_dcmac/inst/clock_primitive_inst/clk_out2]
+    if {[llength $n] == 1} {
+        set_property USER_CLOCK_ROOT $root $n
+        puts "opt.post: USER_CLOCK_ROOT $root on $n"
+    }
+}
+
 # Two ports per DCMAC: eight clocks to a half column, as route_design asked for when both ports of
 # DCMAC1 were placed (Route 35-4647), and each DCMAC's fabric kept in SLR1 next to the hard block.
 # The pblocks are hard: create_pblock is soft in this flow, and the placer drops a soft pblock that
