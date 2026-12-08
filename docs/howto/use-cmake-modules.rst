@@ -45,6 +45,8 @@ CMake module path and VRT as a subdirectory:
      get_filename_component(REPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." REALPATH)
      list(APPEND CMAKE_MODULE_PATH "${REPO_ROOT}/cmake")
      include(SlashTools)
+     set(VRT_INCLUDE_VRTD ON CACHE BOOL "Build vrtd from the repo tree" FORCE)
+     set(VRTD_INCLUDE_LIBSLASH ON CACHE BOOL "Build libslash from the repo tree" FORCE)
      add_subdirectory(${REPO_ROOT}/vrt ${CMAKE_CURRENT_BINARY_DIR}/vrt)
      set(_VRT_LIBS vrt)
    else()
