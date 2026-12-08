@@ -829,6 +829,30 @@ int auth_request_clock_op(
     );
 }
 
+int auth_request_region_op(
+    struct client *client,
+    const struct vrtd_req_region_op *req_body
+)
+{
+    assert(client != NULL);
+    assert(req_body != NULL);
+
+    int ret = ensure_role(client);
+    PROPAGATE_ERROR(ret);
+
+    if (req_body->op == VRTD_REGION_OP_STATUS) {
+        assert(client->role != NULL);
+        if (client->role->query) {
+            return 1;
+        }
+        auth_log_denied(client, "region_op", "query");
+        return 0;
+    }
+    return auth_check_device_permission(
+        client, req_body->dev_number, AUTH_SUBSYSTEM_DESIGN_WRITE, "region_op"
+    );
+}
+
 /**
  * @brief Authorize a get_sensor_info request.
  *

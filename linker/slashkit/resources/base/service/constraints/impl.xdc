@@ -70,11 +70,64 @@ set_property NOC_HIGH_ID_MIN 49 [get_pblocks pblock_service_layer]
 set_property NOC_HIGH_ID_MAX 48 [get_pblocks pblock_slash]
 set_property NOC_HIGH_ID_MIN 31 [get_pblocks pblock_slash]
 
-create_pblock pblock_dfx_decoupler
-add_cells_to_pblock [get_pblocks pblock_dfx_decoupler] [get_cells -hierarchical -filter {NAME =~ *static_region/dfx_decoupler_0* && IS_PRIMITIVE}]
-add_cells_to_pblock [get_pblocks pblock_dfx_decoupler] [get_cells top_i/static_region/dfx_decoupler_0]
-resize_pblock [get_pblocks pblock_dfx_decoupler] -add {SLICE_X16Y899:SLICE_X379Y903}
-set_property IS_SOFT FALSE [get_pblocks pblock_dfx_decoupler]
+# HBM strip: the static band between the user region and the HBM NMU row (slice rows Y860..Y903).
+# It holds the 64 CDC FIFOs (LUTRAM), the user-clock boundary logic and the HBM-clock output and
+# capture registers next to every NMU. The band is taken out of pblock_slash for every site type.
+resize_pblock [get_pblocks pblock_slash] -remove {SLICE_X28Y860:SLICE_X351Y898 DSP_X0Y430:DSP_X23Y439 DSP58_CPLX_X0Y430:DSP58_CPLX_X11Y439 RAMB18_X0Y432:RAMB18_X16Y441 RAMB36_X0Y216:RAMB36_X16Y220 URAM288_X0Y216:URAM288_X8Y220 IRI_QUAD_X0Y3468:IRI_QUAD_X244Y3547 NOC_NSU512_X0Y18:NOC_NSU512_X3Y18}
+
+create_pblock pblock_hbm_strip
+add_cells_to_pblock [get_pblocks pblock_hbm_strip] [get_cells top_i/static_region/hbm_strip]
+resize_pblock [get_pblocks pblock_hbm_strip] -add {SLICE_X16Y860:SLICE_X379Y903}
+set_property IS_SOFT FALSE [get_pblocks pblock_hbm_strip]
+
+# The strip's boundary registers (bnd_*: every signal to and from the user region) sit in the
+# bottom rows of the band, next to the user region, so each boundary path is one short hop at the
+# boundary clock. Spread over the whole band they cost about 2 ns of route at 450 MHz.
+create_pblock pblock_hbm_strip_bnd
+add_cells_to_pblock [get_pblocks pblock_hbm_strip_bnd] [get_cells -hierarchical -filter {PRIMITIVE_LEVEL == LEAF && NAME =~ top_i/static_region/hbm_strip/inst/u_port_*bnd_*}]
+resize_pblock [get_pblocks pblock_hbm_strip_bnd] -add {SLICE_X16Y860:SLICE_X379Y871}
+set_property PARENT pblock_hbm_strip [get_pblocks pblock_hbm_strip_bnd]
+set_property IS_SOFT FALSE [get_pblocks pblock_hbm_strip_bnd]
+
+# The HBM NMUs sit at the top of SLR2, so the user logic behind every HBM port has to stay in SLR2:
+# the 64 ports' wide kernel-side interfaces would exceed the SLR1/SLR2 SLL budget. Without this the
+# placer's first SLR partition can put part of the default RM's HBM kernels in SLR1 (seen with a
+# 512-bit boundary: 42k SLLs needed against 18,870).
+set_property USER_SLR_ASSIGNMENT SLR2 [get_cells -quiet {top_i/slash/hbm_bandwidth_0 top_i/slash/hbm_bandwidth_1 top_i/slash/hbm_bandwidth_2 top_i/slash/hbm_bandwidth_3 top_i/slash/hbm_bandwidth_4 top_i/slash/hbm_bandwidth_5 top_i/slash/hbm_bandwidth_6 top_i/slash/hbm_bandwidth_7 top_i/slash/hbm_bandwidth_8 top_i/slash/hbm_bandwidth_9 top_i/slash/hbm_bandwidth_10 top_i/slash/hbm_bandwidth_11 top_i/slash/hbm_bandwidth_12 top_i/slash/hbm_bandwidth_13 top_i/slash/hbm_bandwidth_14 top_i/slash/hbm_bandwidth_15 top_i/slash/hbm_bandwidth_16 top_i/slash/hbm_bandwidth_17 top_i/slash/hbm_bandwidth_18 top_i/slash/hbm_bandwidth_19 top_i/slash/hbm_bandwidth_20 top_i/slash/hbm_bandwidth_21 top_i/slash/hbm_bandwidth_22 top_i/slash/hbm_bandwidth_23 top_i/slash/hbm_bandwidth_24 top_i/slash/hbm_bandwidth_25 top_i/slash/hbm_bandwidth_26 top_i/slash/hbm_bandwidth_27 top_i/slash/hbm_bandwidth_28 top_i/slash/hbm_bandwidth_29 top_i/slash/hbm_bandwidth_30 top_i/slash/hbm_bandwidth_31 top_i/slash/hbm_bandwidth_32 top_i/slash/hbm_bandwidth_33 top_i/slash/hbm_bandwidth_34 top_i/slash/hbm_bandwidth_35 top_i/slash/hbm_bandwidth_36 top_i/slash/hbm_bandwidth_37 top_i/slash/hbm_bandwidth_38 top_i/slash/hbm_bandwidth_39 top_i/slash/hbm_bandwidth_40 top_i/slash/hbm_bandwidth_41 top_i/slash/hbm_bandwidth_42 top_i/slash/hbm_bandwidth_43 top_i/slash/hbm_bandwidth_44 top_i/slash/hbm_bandwidth_45 top_i/slash/hbm_bandwidth_46 top_i/slash/hbm_bandwidth_47 top_i/slash/hbm_bandwidth_48 top_i/slash/hbm_bandwidth_49 top_i/slash/hbm_bandwidth_50 top_i/slash/hbm_bandwidth_51 top_i/slash/hbm_bandwidth_52 top_i/slash/hbm_bandwidth_53 top_i/slash/hbm_bandwidth_54 top_i/slash/hbm_bandwidth_55 top_i/slash/hbm_bandwidth_56 top_i/slash/hbm_bandwidth_57 top_i/slash/hbm_bandwidth_58 top_i/slash/hbm_bandwidth_59 top_i/slash/hbm_bandwidth_60 top_i/slash/hbm_bandwidth_61 top_i/slash/hbm_bandwidth_62 top_i/slash/hbm_bandwidth_63 top_i/slash/hbm_sc_* top_i/slash/hbm_rs_*}]
+
+# The default RM's side of the HBM boundary (hbm_bnd_*, one hbm_strip_bnd per port) sits in the rows
+# of pblock_slash right under the strip band, so every boundary signal is a short flop-to-flop hop
+# into pblock_hbm_strip_bnd. Linked RMs get the same pblock from the linker (hbm_sc_*_bnd).
+create_pblock pblock_hbm_bnd_rm
+resize_pblock [get_pblocks pblock_hbm_bnd_rm] -add {SLICE_X28Y820:SLICE_X351Y859}
+set_property PARENT pblock_slash [get_pblocks pblock_hbm_bnd_rm]
+set_property IS_SOFT FALSE [get_pblocks pblock_hbm_bnd_rm]
+add_cells_to_pblock [get_pblocks pblock_hbm_bnd_rm] [get_cells -quiet {top_i/slash/hbm_bnd_*}]
+
+# The reset blocks of the two strip clocks sit next to the band. Their outputs reach the strip
+# through its asynchronous reset synchronisers (untimed), so they do not have to be spread toward
+# all 64 ports; left free, the placer pulls their output flops away from the rest of the block.
+create_pblock pblock_rst_bnd
+add_cells_to_pblock [get_pblocks pblock_rst_bnd] [get_cells -quiet {top_i/static_region/clk_rst_shell/proc_sys_reset_bnd}]
+resize_pblock [get_pblocks pblock_rst_bnd] -add {SLICE_X352Y836:SLICE_X379Y847}
+set_property IS_SOFT FALSE [get_pblocks pblock_rst_bnd]
+create_pblock pblock_rst_hbm
+add_cells_to_pblock [get_pblocks pblock_rst_hbm] [get_cells top_i/static_region/proc_sys_reset_1]
+resize_pblock [get_pblocks pblock_rst_hbm] -add {SLICE_X352Y848:SLICE_X379Y859}
+set_property IS_SOFT FALSE [get_pblocks pblock_rst_hbm]
+
+# HBM clock: DPLL in SLR2 at the left end of the HBM row.
+set_property LOC DPLL_X0Y18 [get_cells -hierarchical -filter {NAME =~ top_i/static_region/clk_wizard_0/* && REF_NAME == DPLL}]
 
  #set_false_path -reset_path -from [get_pins {top_i/static_region/clk_rst_shell/proc_sys_reset_0/U0/ACTIVE_LOW_PR_OUT_DFF[0].FDRE_PER_N/C}]
  #set_false_path -reset_path -from [get_pins {top_i/static_region/clk_rst_shell/proc_sys_reset_1/U0/ACTIVE_LOW_PR_OUT_DFF[0].FDRE_PER_N/C}]
+# The clock wizards that clock the partitions (and the SmartConnect and build-ID GPIO on the same
+# AXI-Lite path) stay in SLR0 clock-region row Y1 (SLICE rows 0-91), just above their MMCMs (row Y0),
+# a row no partition reaches in either shell. Left free, the placer may put their fabric logic in gaps
+# of a partition's clock regions: in svc2 (2026-11-24, SLASH_DEFAULT_RM=lite) ~4000 cells of the user
+# and boundary wizards went to X6Y7 and X9Y4-Y8, and every partial load afterwards left those wizards
+# reading 0 and unlocked until a full reload. Only fabric primitives are listed: the MMCMs and BUFGCEs
+# place themselves, and the reset cells pinned elsewhere (pblock_rst_bnd) keep their pblock.
+create_pblock pblock_clk_rst
+resize_pblock [get_pblocks pblock_clk_rst] -add {SLICE_X164Y0:SLICE_X379Y91}
+add_cells_to_pblock [get_pblocks pblock_clk_rst] [get_cells -quiet -hierarchical -filter {(NAME =~ top_i/static_region/clk_rst_shell/clk_wizard_*/* || NAME =~ top_i/static_region/clk_rst_shell/smartconnect_0/* || NAME =~ top_i/static_region/clk_rst_shell/build_id_gpio/*) && IS_PRIMITIVE && (REF_NAME =~ LUT* || REF_NAME =~ FD* || REF_NAME =~ CARRY* || REF_NAME =~ RAM* || REF_NAME =~ SRL* || REF_NAME =~ MUXF* || REF_NAME =~ LOOKAHEAD*)}]

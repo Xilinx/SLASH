@@ -32,7 +32,13 @@ proc build_project {{proj_name "user"} {jobs 14}} {
 
   # Parent impl run remains 'impl_1'
   set_property PR_CONFIGURATION config_1 [get_runs impl_1]
-  set_property strategy Performance_NetDelay_high [get_runs impl_1]
+  # SLASH_STATIC_STRATEGY picks another implementation strategy (e.g. for a second build in parallel).
+  set strat [expr {[info exists ::env(SLASH_STATIC_STRATEGY)] ? $::env(SLASH_STATIC_STRATEGY) : "Performance_NetDelay_high"}]
+  set_property strategy $strat [get_runs impl_1]
+  # Margin: post-route physical optimisation only commits improvements, so a static that closes
+  # with a few picoseconds to spare gets what it can; it adds no constraint a module build inherits.
+  set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.IS_ENABLED true [get_runs impl_1]
+  set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.ARGS.DIRECTIVE AggressiveExplore [get_runs impl_1]
   set_property STEPS.OPT_DESIGN.TCL.POST         [get_files *opt.post.tcl]                [get_runs impl_1]
   set_property STEPS.PLACE_DESIGN.TCL.PRE        [get_files *place.pre.tcl]               [get_runs impl_1]
   set_property STEPS.WRITE_DEVICE_IMAGE.TCL.PRE  [get_files *write_device_image.pre.tcl]  [get_runs impl_1]
@@ -45,6 +51,20 @@ proc build_project {{proj_name "user"} {jobs 14}} {
   set timing_report_file [file join [file normalize [pwd]] "report_timing_${proj_name}.txt"]
   report_timing_summary -delay_type min_max -check_timing_verbose -max_paths 1 -input_pins -routable_nets -file $timing_report_file
   puts "TIMING REPORT: $timing_report_file"
+
+  # The NoC solution of the implemented design. The solve while the block design is generated can
+  # run into the solver's time limit and report a relaxed solution (Ipconfig 75-4216) even when the
+  # one that is implemented meets every requested bandwidth; this checks the one that ships.
+  set noc_qos_file [file join [file normalize [pwd]] "report_noc_qos_${proj_name}.txt"]
+  report_noc_qos -file $noc_qos_file
+  set noc_fh [open $noc_qos_file r]
+  set noc_txt [read $noc_fh]
+  close $noc_fh
+  if {[regexp {Status: OPTIMAL} $noc_txt]} {
+    puts "INFO: NoC QoS of the implemented design: OPTIMAL ($noc_qos_file)"
+  } else {
+    puts "CRITICAL WARNING: NoC QoS of the implemented design is not OPTIMAL; see $noc_qos_file"
+  }
 
   set impl_output_dir [get_property DIRECTORY [current_run]]
   write_abstract_shell -cell top_i/slash -force [file join $impl_output_dir "static_shell_slash.dcp"]

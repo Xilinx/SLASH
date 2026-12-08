@@ -30,6 +30,8 @@ from slashkit.core import floorplan
 from slashkit.core.floorplan import (
     ALLOWED_SLRS,
     floorplan_xdc,
+    hbm_slr_xdc,
+    HBM_BND_RANGE,
     mem_slr_from_bd,
     site_slr,
     slr_pblock_ranges,
@@ -140,8 +142,32 @@ def test_floorplan_xdc_makes_one_child_pblock_per_used_slr():
     # Child pblocks start soft; pinning must be hard.
     assert xdc.count(
         "set_property IS_SOFT FALSE [get_pblocks pblock_slash_slr") == 2
-    # Each SLR pblock also holds the reset replica feeding its kernels.
+    # Each SLR pblock also holds its kernels' own reset registers and the reset
+    # replica feeding those.
     assert ("add_cells_to_pblock [get_pblocks pblock_slash_slr1] [get_cells -quiet "
-            "{top_i/slash/k_0 top_i/slash/k_2 top_i/slash/rst_repl_slr1}]") in xdc
+            "{top_i/slash/k_0 top_i/slash/k_2 top_i/slash/rst_leaf_k_0 "
+            "top_i/slash/rst_leaf_k_2 top_i/slash/rst_repl_slr1}]") in xdc
     assert ("add_cells_to_pblock [get_pblocks pblock_slash_slr0] [get_cells -quiet "
-            "{top_i/slash/k_1 top_i/slash/rst_repl_slr0}]") in xdc
+            "{top_i/slash/k_1 top_i/slash/rst_leaf_k_1 top_i/slash/rst_repl_slr0}]") in xdc
+
+
+def test_hbm_slr_xdc_keeps_hbm_logic_in_slr2():
+    xdc = hbm_slr_xdc(["k1", "k0"])
+    assert "USER_SLR_ASSIGNMENT SLR2" in xdc
+    assert "{top_i/slash/k0 top_i/slash/k1 top_i/slash/hbm_sc_*}" in xdc
+
+
+def test_hbm_slr_xdc_leaves_floorplan_pins_alone():
+    xdc = hbm_slr_xdc(["k0", "k1"], pinned={"k1": 1})
+    assert "top_i/slash/k0" in xdc
+    assert "top_i/slash/k1" not in xdc
+    assert "top_i/slash/hbm_sc_*" in xdc
+
+
+def test_hbm_slr_xdc_places_boundary_cells_under_the_strip():
+    xdc = hbm_slr_xdc(["k0"])
+    assert "create_pblock pblock_hbm_bnd_user" in xdc
+    assert f"-add {{{HBM_BND_RANGE}}}" in xdc
+    assert "set_property PARENT pblock_slash [get_pblocks pblock_hbm_bnd_user]" in xdc
+    assert "set_property IS_SOFT FALSE [get_pblocks pblock_hbm_bnd_user]" in xdc
+    assert "[get_cells -quiet {top_i/slash/hbm_sc_*_bnd}]" in xdc

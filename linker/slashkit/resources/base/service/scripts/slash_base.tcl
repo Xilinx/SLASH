@@ -136,7 +136,13 @@ xilinx.com:ip:axis_noc:1.0\
 xilinx.com:hls:traffic_producer:1.0\
 xilinx.com:ip:xlconstant:1.1\
 xilinx.com:ip:c_shift_ram:12.0\
+amd.com:slash:hbm_strip_bnd:1.0\
 xilinx.com:inline_hdl:ilreduced_logic:1.0\
+xilinx.com:ip:proc_sys_reset:5.0\
+xilinx.com:ip:axi_register_slice:2.1\
+amd.com:slash:noc_guard:1.0\
+xilinx.com:inline_hdl:ilconcat:1.0\
+xilinx.com:inline_hdl:ilconstant:1.0\
 "
 
    set list_ips_missing ""
@@ -202,11 +208,11 @@ proc create_root_design { parentCell } {
   # Create interface ports
   set HBM_AXI_00 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_00 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -215,11 +221,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_01 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_01 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -228,11 +234,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_10 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_10 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -241,11 +247,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_11 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_11 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -254,11 +260,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_12 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_12 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -267,11 +273,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_13 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_13 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -280,11 +286,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_14 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_14 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -293,11 +299,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_15 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_15 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -306,11 +312,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_16 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_16 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -319,11 +325,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_17 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_17 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -332,11 +338,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_18 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_18 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -345,11 +351,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_19 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_19 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -358,11 +364,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_02 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_02 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -371,11 +377,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_20 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_20 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -384,11 +390,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_21 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_21 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -397,11 +403,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_22 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_22 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -410,11 +416,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_23 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_23 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -423,11 +429,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_24 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_24 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -436,11 +442,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_25 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_25 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -449,11 +455,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_26 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_26 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -462,11 +468,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_27 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_27 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -475,11 +481,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_28 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_28 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -488,11 +494,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_29 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_29 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -501,11 +507,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_03 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_03 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -514,11 +520,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_30 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_30 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -527,11 +533,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_31 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_31 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -540,11 +546,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_32 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_32 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -553,11 +559,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_33 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_33 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -566,11 +572,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_34 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_34 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -579,11 +585,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_35 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_35 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -592,11 +598,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_36 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_36 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -605,11 +611,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_37 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_37 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -618,11 +624,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_38 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_38 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -631,11 +637,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_39 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_39 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -644,11 +650,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_04 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_04 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -657,11 +663,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_40 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_40 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -670,11 +676,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_41 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_41 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -683,11 +689,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_42 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_42 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -696,11 +702,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_43 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_43 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -709,11 +715,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_44 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_44 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -722,11 +728,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_45 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_45 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -735,11 +741,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_46 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_46 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -748,11 +754,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_47 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_47 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -761,11 +767,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_48 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_48 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -774,11 +780,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_49 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_49 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -787,11 +793,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_05 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_05 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -800,11 +806,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_50 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_50 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -813,11 +819,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_51 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_51 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -826,11 +832,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_52 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_52 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -839,11 +845,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_53 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_53 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -852,11 +858,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_54 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_54 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -865,11 +871,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_55 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_55 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -878,11 +884,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_56 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_56 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -891,11 +897,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_57 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_57 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -904,11 +910,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_58 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_58 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -917,11 +923,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_59 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_59 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -930,11 +936,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_06 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_06 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -943,11 +949,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_60 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_60 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -956,11 +962,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_61 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_61 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -969,11 +975,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_62 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_62 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -982,11 +988,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_63 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_63 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -995,11 +1001,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_07 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_07 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -1008,11 +1014,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_08 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_08 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -1021,11 +1027,11 @@ proc create_root_design { parentCell } {
 
   set HBM_AXI_09 [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 HBM_AXI_09 ]
   set_property -dict [ list \
-   CONFIG.ADDR_WIDTH {64} \
+   CONFIG.ADDR_WIDTH {40} \
    CONFIG.DATA_WIDTH {256} \
-   CONFIG.FREQ_HZ {400000000} \
+   CONFIG.FREQ_HZ {450000000} \
    CONFIG.HAS_BURST {1} \
-   CONFIG.HAS_RRESP {0} \
+   CONFIG.HAS_RRESP {1} \
    CONFIG.NUM_READ_OUTSTANDING {16} \
    CONFIG.NUM_WRITE_OUTSTANDING {16} \
    CONFIG.PROTOCOL {AXI4} \
@@ -1195,10 +1201,14 @@ proc create_root_design { parentCell } {
 
   # Create ports
   set arstn [ create_bd_port -dir I -type rst arstn ]
-  set static_region_clk [ create_bd_port -dir I -type clk -freq_hz 400000000 static_region_clk ]
+  # The HBM strip's BLOCK and FORCE for the region's own NoC ports (their guards), and back to the
+  # strip when every one of them is empty.
+  set user_block [ create_bd_port -dir I user_block ]
+  set user_force [ create_bd_port -dir I user_force ]
+  set user_drained [ create_bd_port -dir O user_drained ]
+  set static_region_clk [ create_bd_port -dir I -type clk -freq_hz 450000000 static_region_clk ]
   set_property -dict [ list \
    CONFIG.ASSOCIATED_BUSIF {HBM_AXI_63:HBM_AXI_62:HBM_AXI_61:HBM_AXI_60:HBM_AXI_59:HBM_AXI_58:HBM_AXI_57:HBM_AXI_56:HBM_AXI_55:HBM_AXI_54:HBM_AXI_53:HBM_AXI_52:HBM_AXI_51:HBM_AXI_50:HBM_AXI_49:HBM_AXI_48:HBM_AXI_47:HBM_AXI_46:HBM_AXI_45:HBM_AXI_44:HBM_AXI_43:HBM_AXI_42:HBM_AXI_41:HBM_AXI_40:HBM_AXI_39:HBM_AXI_38:HBM_AXI_37:HBM_AXI_36:HBM_AXI_35:HBM_AXI_34:HBM_AXI_33:HBM_AXI_32:HBM_AXI_31:HBM_AXI_30:HBM_AXI_29:HBM_AXI_28:HBM_AXI_27:HBM_AXI_26:HBM_AXI_25:HBM_AXI_24:HBM_AXI_23:HBM_AXI_22:HBM_AXI_21:HBM_AXI_20:HBM_AXI_19:HBM_AXI_18:HBM_AXI_17:HBM_AXI_16:HBM_AXI_15:HBM_AXI_14:HBM_AXI_13:HBM_AXI_12:HBM_AXI_11:HBM_AXI_10:HBM_AXI_09:HBM_AXI_08:HBM_AXI_07:HBM_AXI_06:HBM_AXI_05:HBM_AXI_04:HBM_AXI_03:HBM_AXI_02:HBM_AXI_01:HBM_AXI_00} \
-   CONFIG.CLK_DOMAIN {top_clk_wizard_0_0_clk_out1} \
  ] $static_region_clk
   set user_clk [ create_bd_port -dir I -type clk -freq_hz 200000000 user_clk ]
 
@@ -2416,6 +2426,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_00
 
+  # Create instance: hbm_bnd_00: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_00 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_00 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_00
+
 
   # Create instance: hbm_sc_01, and set properties
   set hbm_sc_01 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_01 ]
@@ -2423,6 +2437,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_01
+
+  # Create instance: hbm_bnd_01: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_01 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_01 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_01
 
 
   # Create instance: hbm_sc_02, and set properties
@@ -2432,6 +2450,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_02
 
+  # Create instance: hbm_bnd_02: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_02 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_02 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_02
+
 
   # Create instance: hbm_sc_03, and set properties
   set hbm_sc_03 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_03 ]
@@ -2439,6 +2461,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_03
+
+  # Create instance: hbm_bnd_03: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_03 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_03 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_03
 
 
   # Create instance: hbm_sc_04, and set properties
@@ -2448,6 +2474,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_04
 
+  # Create instance: hbm_bnd_04: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_04 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_04 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_04
+
 
   # Create instance: hbm_sc_05, and set properties
   set hbm_sc_05 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_05 ]
@@ -2455,6 +2485,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_05
+
+  # Create instance: hbm_bnd_05: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_05 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_05 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_05
 
 
   # Create instance: hbm_sc_06, and set properties
@@ -2464,6 +2498,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_06
 
+  # Create instance: hbm_bnd_06: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_06 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_06 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_06
+
 
   # Create instance: hbm_sc_07, and set properties
   set hbm_sc_07 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_07 ]
@@ -2471,6 +2509,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_07
+
+  # Create instance: hbm_bnd_07: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_07 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_07 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_07
 
 
   # Create instance: hbm_sc_08, and set properties
@@ -2480,6 +2522,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_08
 
+  # Create instance: hbm_bnd_08: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_08 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_08 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_08
+
 
   # Create instance: hbm_sc_09, and set properties
   set hbm_sc_09 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_09 ]
@@ -2487,6 +2533,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_09
+
+  # Create instance: hbm_bnd_09: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_09 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_09 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_09
 
 
   # Create instance: hbm_sc_10, and set properties
@@ -2496,6 +2546,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_10
 
+  # Create instance: hbm_bnd_10: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_10 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_10 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_10
+
 
   # Create instance: hbm_sc_11, and set properties
   set hbm_sc_11 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_11 ]
@@ -2503,6 +2557,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_11
+
+  # Create instance: hbm_bnd_11: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_11 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_11 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_11
 
 
   # Create instance: hbm_sc_12, and set properties
@@ -2512,6 +2570,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_12
 
+  # Create instance: hbm_bnd_12: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_12 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_12 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_12
+
 
   # Create instance: hbm_sc_13, and set properties
   set hbm_sc_13 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_13 ]
@@ -2519,6 +2581,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_13
+
+  # Create instance: hbm_bnd_13: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_13 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_13 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_13
 
 
   # Create instance: hbm_sc_14, and set properties
@@ -2528,6 +2594,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_14
 
+  # Create instance: hbm_bnd_14: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_14 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_14 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_14
+
 
   # Create instance: hbm_sc_15, and set properties
   set hbm_sc_15 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_15 ]
@@ -2535,6 +2605,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_15
+
+  # Create instance: hbm_bnd_15: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_15 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_15 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_15
 
 
   # Create instance: hbm_sc_16, and set properties
@@ -2544,6 +2618,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_16
 
+  # Create instance: hbm_bnd_16: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_16 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_16 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_16
+
 
   # Create instance: hbm_sc_17, and set properties
   set hbm_sc_17 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_17 ]
@@ -2551,6 +2629,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_17
+
+  # Create instance: hbm_bnd_17: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_17 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_17 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_17
 
 
   # Create instance: hbm_sc_18, and set properties
@@ -2560,6 +2642,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_18
 
+  # Create instance: hbm_bnd_18: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_18 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_18 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_18
+
 
   # Create instance: hbm_sc_19, and set properties
   set hbm_sc_19 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_19 ]
@@ -2567,6 +2653,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_19
+
+  # Create instance: hbm_bnd_19: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_19 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_19 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_19
 
 
   # Create instance: hbm_sc_20, and set properties
@@ -2576,6 +2666,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_20
 
+  # Create instance: hbm_bnd_20: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_20 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_20 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_20
+
 
   # Create instance: hbm_sc_21, and set properties
   set hbm_sc_21 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_21 ]
@@ -2583,6 +2677,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_21
+
+  # Create instance: hbm_bnd_21: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_21 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_21 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_21
 
 
   # Create instance: hbm_sc_22, and set properties
@@ -2592,6 +2690,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_22
 
+  # Create instance: hbm_bnd_22: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_22 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_22 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_22
+
 
   # Create instance: hbm_sc_23, and set properties
   set hbm_sc_23 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_23 ]
@@ -2599,6 +2701,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_23
+
+  # Create instance: hbm_bnd_23: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_23 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_23 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_23
 
 
   # Create instance: hbm_sc_24, and set properties
@@ -2608,6 +2714,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_24
 
+  # Create instance: hbm_bnd_24: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_24 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_24 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_24
+
 
   # Create instance: hbm_sc_25, and set properties
   set hbm_sc_25 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_25 ]
@@ -2615,6 +2725,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_25
+
+  # Create instance: hbm_bnd_25: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_25 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_25 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_25
 
 
   # Create instance: hbm_sc_26, and set properties
@@ -2624,6 +2738,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_26
 
+  # Create instance: hbm_bnd_26: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_26 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_26 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_26
+
 
   # Create instance: hbm_sc_27, and set properties
   set hbm_sc_27 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_27 ]
@@ -2631,6 +2749,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_27
+
+  # Create instance: hbm_bnd_27: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_27 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_27 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_27
 
 
   # Create instance: hbm_sc_28, and set properties
@@ -2640,6 +2762,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_28
 
+  # Create instance: hbm_bnd_28: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_28 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_28 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_28
+
 
   # Create instance: hbm_sc_29, and set properties
   set hbm_sc_29 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_29 ]
@@ -2647,6 +2773,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_29
+
+  # Create instance: hbm_bnd_29: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_29 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_29 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_29
 
 
   # Create instance: hbm_sc_30, and set properties
@@ -2656,6 +2786,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_30
 
+  # Create instance: hbm_bnd_30: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_30 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_30 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_30
+
 
   # Create instance: hbm_sc_31, and set properties
   set hbm_sc_31 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_31 ]
@@ -2663,6 +2797,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_31
+
+  # Create instance: hbm_bnd_31: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_31 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_31 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_31
 
 
   # Create instance: hbm_sc_32, and set properties
@@ -2672,6 +2810,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_32
 
+  # Create instance: hbm_bnd_32: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_32 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_32 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_32
+
 
   # Create instance: hbm_sc_33, and set properties
   set hbm_sc_33 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_33 ]
@@ -2679,6 +2821,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_33
+
+  # Create instance: hbm_bnd_33: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_33 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_33 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_33
 
 
   # Create instance: hbm_sc_34, and set properties
@@ -2688,6 +2834,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_34
 
+  # Create instance: hbm_bnd_34: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_34 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_34 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_34
+
 
   # Create instance: hbm_sc_35, and set properties
   set hbm_sc_35 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_35 ]
@@ -2695,6 +2845,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_35
+
+  # Create instance: hbm_bnd_35: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_35 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_35 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_35
 
 
   # Create instance: hbm_sc_36, and set properties
@@ -2704,6 +2858,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_36
 
+  # Create instance: hbm_bnd_36: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_36 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_36 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_36
+
 
   # Create instance: hbm_sc_37, and set properties
   set hbm_sc_37 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_37 ]
@@ -2711,6 +2869,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_37
+
+  # Create instance: hbm_bnd_37: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_37 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_37 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_37
 
 
   # Create instance: hbm_sc_38, and set properties
@@ -2720,6 +2882,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_38
 
+  # Create instance: hbm_bnd_38: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_38 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_38 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_38
+
 
   # Create instance: hbm_sc_39, and set properties
   set hbm_sc_39 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_39 ]
@@ -2727,6 +2893,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_39
+
+  # Create instance: hbm_bnd_39: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_39 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_39 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_39
 
 
   # Create instance: hbm_sc_40, and set properties
@@ -2736,6 +2906,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_40
 
+  # Create instance: hbm_bnd_40: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_40 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_40 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_40
+
 
   # Create instance: hbm_sc_41, and set properties
   set hbm_sc_41 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_41 ]
@@ -2743,6 +2917,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_41
+
+  # Create instance: hbm_bnd_41: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_41 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_41 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_41
 
 
   # Create instance: hbm_sc_42, and set properties
@@ -2752,6 +2930,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_42
 
+  # Create instance: hbm_bnd_42: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_42 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_42 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_42
+
 
   # Create instance: hbm_sc_43, and set properties
   set hbm_sc_43 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_43 ]
@@ -2759,6 +2941,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_43
+
+  # Create instance: hbm_bnd_43: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_43 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_43 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_43
 
 
   # Create instance: hbm_sc_44, and set properties
@@ -2768,6 +2954,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_44
 
+  # Create instance: hbm_bnd_44: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_44 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_44 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_44
+
 
   # Create instance: hbm_sc_45, and set properties
   set hbm_sc_45 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_45 ]
@@ -2775,6 +2965,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_45
+
+  # Create instance: hbm_bnd_45: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_45 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_45 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_45
 
 
   # Create instance: hbm_sc_46, and set properties
@@ -2784,6 +2978,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_46
 
+  # Create instance: hbm_bnd_46: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_46 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_46 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_46
+
 
   # Create instance: hbm_sc_47, and set properties
   set hbm_sc_47 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_47 ]
@@ -2791,6 +2989,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_47
+
+  # Create instance: hbm_bnd_47: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_47 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_47 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_47
 
 
   # Create instance: hbm_sc_48, and set properties
@@ -2800,6 +3002,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_48
 
+  # Create instance: hbm_bnd_48: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_48 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_48 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_48
+
 
   # Create instance: hbm_sc_49, and set properties
   set hbm_sc_49 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_49 ]
@@ -2807,6 +3013,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_49
+
+  # Create instance: hbm_bnd_49: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_49 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_49 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_49
 
 
   # Create instance: hbm_sc_50, and set properties
@@ -2816,6 +3026,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_50
 
+  # Create instance: hbm_bnd_50: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_50 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_50 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_50
+
 
   # Create instance: hbm_sc_51, and set properties
   set hbm_sc_51 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_51 ]
@@ -2823,6 +3037,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_51
+
+  # Create instance: hbm_bnd_51: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_51 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_51 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_51
 
 
   # Create instance: hbm_sc_52, and set properties
@@ -2832,6 +3050,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_52
 
+  # Create instance: hbm_bnd_52: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_52 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_52 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_52
+
 
   # Create instance: hbm_sc_53, and set properties
   set hbm_sc_53 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_53 ]
@@ -2839,6 +3061,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_53
+
+  # Create instance: hbm_bnd_53: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_53 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_53 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_53
 
 
   # Create instance: hbm_sc_54, and set properties
@@ -2848,6 +3074,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_54
 
+  # Create instance: hbm_bnd_54: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_54 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_54 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_54
+
 
   # Create instance: hbm_sc_55, and set properties
   set hbm_sc_55 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_55 ]
@@ -2855,6 +3085,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_55
+
+  # Create instance: hbm_bnd_55: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_55 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_55 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_55
 
 
   # Create instance: hbm_sc_56, and set properties
@@ -2864,6 +3098,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_56
 
+  # Create instance: hbm_bnd_56: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_56 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_56 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_56
+
 
   # Create instance: hbm_sc_57, and set properties
   set hbm_sc_57 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_57 ]
@@ -2871,6 +3109,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_57
+
+  # Create instance: hbm_bnd_57: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_57 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_57 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_57
 
 
   # Create instance: hbm_sc_58, and set properties
@@ -2880,6 +3122,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_58
 
+  # Create instance: hbm_bnd_58: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_58 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_58 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_58
+
 
   # Create instance: hbm_sc_59, and set properties
   set hbm_sc_59 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_59 ]
@@ -2887,6 +3133,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_59
+
+  # Create instance: hbm_bnd_59: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_59 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_59 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_59
 
 
   # Create instance: hbm_sc_60, and set properties
@@ -2896,6 +3146,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_60
 
+  # Create instance: hbm_bnd_60: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_60 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_60 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_60
+
 
   # Create instance: hbm_sc_61, and set properties
   set hbm_sc_61 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_61 ]
@@ -2903,6 +3157,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_61
+
+  # Create instance: hbm_bnd_61: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_61 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_61 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_61
 
 
   # Create instance: hbm_sc_62, and set properties
@@ -2912,6 +3170,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_62
 
+  # Create instance: hbm_bnd_62: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_62 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_62 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_62
+
 
   # Create instance: hbm_sc_63, and set properties
   set hbm_sc_63 [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 hbm_sc_63 ]
@@ -2919,6 +3181,10 @@ proc create_root_design { parentCell } {
     CONFIG.NUM_CLKS {2} \
     CONFIG.NUM_SI {1} \
   ] $hbm_sc_63
+
+  # Create instance: hbm_bnd_63: RM side of the HBM boundary, on the boundary clock
+  set hbm_bnd_63 [ create_bd_cell -type ip -vlnv amd.com:slash:hbm_strip_bnd:1.0 hbm_bnd_63 ]
+  set_property CONFIG.ADDR_WIDTH {40} $hbm_bnd_63
 
 
   # Create instance: noc_virt_00, and set properties
@@ -3035,12 +3301,8 @@ proc create_root_design { parentCell } {
    CONFIG.ASSOCIATED_BUSIF {S00_AXI} \
  ] [get_bd_pins /axi_noc_1/aclk0]
 
-  # Create instance: c_shift_ram_0, and set properties
-  set c_shift_ram_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:c_shift_ram:12.0 c_shift_ram_0 ]
-  set_property -dict [list \
-    CONFIG.Depth {1} \
-    CONFIG.Width {1} \
-  ] $c_shift_ram_0
+  # Create instance: rst_spine_sync, the reset spine's entry from the static region
+  set rst_spine_sync [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_spine_sync ]
 
 
 
@@ -3077,6 +3339,9 @@ proc create_root_design { parentCell } {
 
 
 
+
+  # Create instance: hbm_reset_bnd, reset synchronised to the boundary clock
+  set hbm_reset_bnd [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 hbm_reset_bnd ]
 
   # Create interface connections
   connect_bd_intf_net -intf_net S00_INIS_0_1 [get_bd_intf_ports S_DCMAC_INIS0] [get_bd_intf_pins dcmac_axis_noc_s_0/S00_INIS]
@@ -3178,70 +3443,134 @@ proc create_root_design { parentCell } {
   connect_bd_intf_net -intf_net hbm_bandwidth_7_m_axi_gmem0 [get_bd_intf_pins hbm_bandwidth_7/m_axi_gmem0] [get_bd_intf_pins hbm_sc_07/S00_AXI]
   connect_bd_intf_net -intf_net hbm_bandwidth_8_m_axi_gmem0 [get_bd_intf_pins hbm_bandwidth_8/m_axi_gmem0] [get_bd_intf_pins hbm_sc_08/S00_AXI]
   connect_bd_intf_net -intf_net hbm_bandwidth_9_m_axi_gmem0 [get_bd_intf_pins hbm_bandwidth_9/m_axi_gmem0] [get_bd_intf_pins hbm_sc_09/S00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_01_M00_AXI [get_bd_intf_ports HBM_AXI_01] [get_bd_intf_pins hbm_sc_01/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_02_M00_AXI [get_bd_intf_ports HBM_AXI_02] [get_bd_intf_pins hbm_sc_02/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_03_M00_AXI [get_bd_intf_ports HBM_AXI_03] [get_bd_intf_pins hbm_sc_03/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_04_M00_AXI [get_bd_intf_ports HBM_AXI_04] [get_bd_intf_pins hbm_sc_04/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_05_M00_AXI [get_bd_intf_ports HBM_AXI_05] [get_bd_intf_pins hbm_sc_05/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_06_M00_AXI [get_bd_intf_ports HBM_AXI_06] [get_bd_intf_pins hbm_sc_06/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_07_M00_AXI [get_bd_intf_ports HBM_AXI_07] [get_bd_intf_pins hbm_sc_07/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_08_M00_AXI [get_bd_intf_ports HBM_AXI_08] [get_bd_intf_pins hbm_sc_08/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_09_M00_AXI [get_bd_intf_ports HBM_AXI_09] [get_bd_intf_pins hbm_sc_09/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_0_M00_AXI [get_bd_intf_ports HBM_AXI_00] [get_bd_intf_pins hbm_sc_00/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_10_M00_AXI [get_bd_intf_ports HBM_AXI_10] [get_bd_intf_pins hbm_sc_10/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_11_M00_AXI [get_bd_intf_ports HBM_AXI_11] [get_bd_intf_pins hbm_sc_11/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_12_M00_AXI [get_bd_intf_ports HBM_AXI_12] [get_bd_intf_pins hbm_sc_12/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_13_M00_AXI [get_bd_intf_ports HBM_AXI_13] [get_bd_intf_pins hbm_sc_13/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_14_M00_AXI [get_bd_intf_ports HBM_AXI_14] [get_bd_intf_pins hbm_sc_14/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_15_M00_AXI [get_bd_intf_ports HBM_AXI_15] [get_bd_intf_pins hbm_sc_15/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_16_M00_AXI [get_bd_intf_ports HBM_AXI_16] [get_bd_intf_pins hbm_sc_16/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_17_M00_AXI [get_bd_intf_ports HBM_AXI_17] [get_bd_intf_pins hbm_sc_17/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_18_M00_AXI [get_bd_intf_ports HBM_AXI_18] [get_bd_intf_pins hbm_sc_18/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_19_M00_AXI [get_bd_intf_ports HBM_AXI_19] [get_bd_intf_pins hbm_sc_19/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_20_M00_AXI [get_bd_intf_ports HBM_AXI_20] [get_bd_intf_pins hbm_sc_20/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_21_M00_AXI [get_bd_intf_ports HBM_AXI_21] [get_bd_intf_pins hbm_sc_21/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_22_M00_AXI [get_bd_intf_ports HBM_AXI_22] [get_bd_intf_pins hbm_sc_22/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_23_M00_AXI [get_bd_intf_ports HBM_AXI_23] [get_bd_intf_pins hbm_sc_23/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_24_M00_AXI [get_bd_intf_ports HBM_AXI_24] [get_bd_intf_pins hbm_sc_24/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_25_M00_AXI [get_bd_intf_ports HBM_AXI_25] [get_bd_intf_pins hbm_sc_25/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_26_M00_AXI [get_bd_intf_ports HBM_AXI_26] [get_bd_intf_pins hbm_sc_26/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_27_M00_AXI [get_bd_intf_ports HBM_AXI_27] [get_bd_intf_pins hbm_sc_27/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_28_M00_AXI [get_bd_intf_ports HBM_AXI_28] [get_bd_intf_pins hbm_sc_28/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_29_M00_AXI [get_bd_intf_ports HBM_AXI_29] [get_bd_intf_pins hbm_sc_29/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_30_M00_AXI [get_bd_intf_ports HBM_AXI_30] [get_bd_intf_pins hbm_sc_30/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_31_M00_AXI [get_bd_intf_ports HBM_AXI_31] [get_bd_intf_pins hbm_sc_31/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_32_M00_AXI [get_bd_intf_ports HBM_AXI_32] [get_bd_intf_pins hbm_sc_32/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_33_M00_AXI [get_bd_intf_ports HBM_AXI_33] [get_bd_intf_pins hbm_sc_33/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_34_M00_AXI [get_bd_intf_ports HBM_AXI_34] [get_bd_intf_pins hbm_sc_34/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_35_M00_AXI [get_bd_intf_ports HBM_AXI_35] [get_bd_intf_pins hbm_sc_35/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_36_M00_AXI [get_bd_intf_ports HBM_AXI_36] [get_bd_intf_pins hbm_sc_36/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_37_M00_AXI [get_bd_intf_ports HBM_AXI_37] [get_bd_intf_pins hbm_sc_37/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_38_M00_AXI [get_bd_intf_ports HBM_AXI_38] [get_bd_intf_pins hbm_sc_38/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_39_M00_AXI [get_bd_intf_ports HBM_AXI_39] [get_bd_intf_pins hbm_sc_39/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_40_M00_AXI [get_bd_intf_ports HBM_AXI_40] [get_bd_intf_pins hbm_sc_40/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_41_M00_AXI [get_bd_intf_ports HBM_AXI_41] [get_bd_intf_pins hbm_sc_41/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_42_M00_AXI [get_bd_intf_ports HBM_AXI_42] [get_bd_intf_pins hbm_sc_42/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_43_M00_AXI [get_bd_intf_ports HBM_AXI_43] [get_bd_intf_pins hbm_sc_43/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_44_M00_AXI [get_bd_intf_ports HBM_AXI_44] [get_bd_intf_pins hbm_sc_44/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_45_M00_AXI [get_bd_intf_ports HBM_AXI_45] [get_bd_intf_pins hbm_sc_45/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_46_M00_AXI [get_bd_intf_ports HBM_AXI_46] [get_bd_intf_pins hbm_sc_46/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_47_M00_AXI [get_bd_intf_ports HBM_AXI_47] [get_bd_intf_pins hbm_sc_47/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_48_M00_AXI [get_bd_intf_ports HBM_AXI_48] [get_bd_intf_pins hbm_sc_48/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_49_M00_AXI [get_bd_intf_ports HBM_AXI_49] [get_bd_intf_pins hbm_sc_49/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_50_M00_AXI [get_bd_intf_ports HBM_AXI_50] [get_bd_intf_pins hbm_sc_50/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_51_M00_AXI [get_bd_intf_ports HBM_AXI_51] [get_bd_intf_pins hbm_sc_51/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_52_M00_AXI [get_bd_intf_ports HBM_AXI_52] [get_bd_intf_pins hbm_sc_52/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_53_M00_AXI [get_bd_intf_ports HBM_AXI_53] [get_bd_intf_pins hbm_sc_53/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_54_M00_AXI [get_bd_intf_ports HBM_AXI_54] [get_bd_intf_pins hbm_sc_54/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_55_M00_AXI [get_bd_intf_ports HBM_AXI_55] [get_bd_intf_pins hbm_sc_55/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_56_M00_AXI [get_bd_intf_ports HBM_AXI_56] [get_bd_intf_pins hbm_sc_56/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_57_M00_AXI [get_bd_intf_ports HBM_AXI_57] [get_bd_intf_pins hbm_sc_57/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_58_M00_AXI [get_bd_intf_ports HBM_AXI_58] [get_bd_intf_pins hbm_sc_58/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_59_M00_AXI [get_bd_intf_ports HBM_AXI_59] [get_bd_intf_pins hbm_sc_59/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_60_M00_AXI [get_bd_intf_ports HBM_AXI_60] [get_bd_intf_pins hbm_sc_60/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_61_M00_AXI [get_bd_intf_ports HBM_AXI_61] [get_bd_intf_pins hbm_sc_61/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_62_M00_AXI [get_bd_intf_ports HBM_AXI_62] [get_bd_intf_pins hbm_sc_62/M00_AXI]
-  connect_bd_intf_net -intf_net hbm_sc_63_M00_AXI [get_bd_intf_ports HBM_AXI_63] [get_bd_intf_pins hbm_sc_63/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_sc_01_M00_AXI [get_bd_intf_pins hbm_bnd_01/s_axi] [get_bd_intf_pins hbm_sc_01/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_01_m_axi [get_bd_intf_ports HBM_AXI_01] [get_bd_intf_pins hbm_bnd_01/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_02_M00_AXI [get_bd_intf_pins hbm_bnd_02/s_axi] [get_bd_intf_pins hbm_sc_02/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_02_m_axi [get_bd_intf_ports HBM_AXI_02] [get_bd_intf_pins hbm_bnd_02/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_03_M00_AXI [get_bd_intf_pins hbm_bnd_03/s_axi] [get_bd_intf_pins hbm_sc_03/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_03_m_axi [get_bd_intf_ports HBM_AXI_03] [get_bd_intf_pins hbm_bnd_03/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_04_M00_AXI [get_bd_intf_pins hbm_bnd_04/s_axi] [get_bd_intf_pins hbm_sc_04/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_04_m_axi [get_bd_intf_ports HBM_AXI_04] [get_bd_intf_pins hbm_bnd_04/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_05_M00_AXI [get_bd_intf_pins hbm_bnd_05/s_axi] [get_bd_intf_pins hbm_sc_05/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_05_m_axi [get_bd_intf_ports HBM_AXI_05] [get_bd_intf_pins hbm_bnd_05/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_06_M00_AXI [get_bd_intf_pins hbm_bnd_06/s_axi] [get_bd_intf_pins hbm_sc_06/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_06_m_axi [get_bd_intf_ports HBM_AXI_06] [get_bd_intf_pins hbm_bnd_06/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_07_M00_AXI [get_bd_intf_pins hbm_bnd_07/s_axi] [get_bd_intf_pins hbm_sc_07/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_07_m_axi [get_bd_intf_ports HBM_AXI_07] [get_bd_intf_pins hbm_bnd_07/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_08_M00_AXI [get_bd_intf_pins hbm_bnd_08/s_axi] [get_bd_intf_pins hbm_sc_08/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_08_m_axi [get_bd_intf_ports HBM_AXI_08] [get_bd_intf_pins hbm_bnd_08/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_09_M00_AXI [get_bd_intf_pins hbm_bnd_09/s_axi] [get_bd_intf_pins hbm_sc_09/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_09_m_axi [get_bd_intf_ports HBM_AXI_09] [get_bd_intf_pins hbm_bnd_09/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_0_M00_AXI [get_bd_intf_pins hbm_bnd_00/s_axi] [get_bd_intf_pins hbm_sc_00/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_00_m_axi [get_bd_intf_ports HBM_AXI_00] [get_bd_intf_pins hbm_bnd_00/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_10_M00_AXI [get_bd_intf_pins hbm_bnd_10/s_axi] [get_bd_intf_pins hbm_sc_10/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_10_m_axi [get_bd_intf_ports HBM_AXI_10] [get_bd_intf_pins hbm_bnd_10/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_11_M00_AXI [get_bd_intf_pins hbm_bnd_11/s_axi] [get_bd_intf_pins hbm_sc_11/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_11_m_axi [get_bd_intf_ports HBM_AXI_11] [get_bd_intf_pins hbm_bnd_11/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_12_M00_AXI [get_bd_intf_pins hbm_bnd_12/s_axi] [get_bd_intf_pins hbm_sc_12/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_12_m_axi [get_bd_intf_ports HBM_AXI_12] [get_bd_intf_pins hbm_bnd_12/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_13_M00_AXI [get_bd_intf_pins hbm_bnd_13/s_axi] [get_bd_intf_pins hbm_sc_13/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_13_m_axi [get_bd_intf_ports HBM_AXI_13] [get_bd_intf_pins hbm_bnd_13/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_14_M00_AXI [get_bd_intf_pins hbm_bnd_14/s_axi] [get_bd_intf_pins hbm_sc_14/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_14_m_axi [get_bd_intf_ports HBM_AXI_14] [get_bd_intf_pins hbm_bnd_14/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_15_M00_AXI [get_bd_intf_pins hbm_bnd_15/s_axi] [get_bd_intf_pins hbm_sc_15/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_15_m_axi [get_bd_intf_ports HBM_AXI_15] [get_bd_intf_pins hbm_bnd_15/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_16_M00_AXI [get_bd_intf_pins hbm_bnd_16/s_axi] [get_bd_intf_pins hbm_sc_16/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_16_m_axi [get_bd_intf_ports HBM_AXI_16] [get_bd_intf_pins hbm_bnd_16/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_17_M00_AXI [get_bd_intf_pins hbm_bnd_17/s_axi] [get_bd_intf_pins hbm_sc_17/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_17_m_axi [get_bd_intf_ports HBM_AXI_17] [get_bd_intf_pins hbm_bnd_17/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_18_M00_AXI [get_bd_intf_pins hbm_bnd_18/s_axi] [get_bd_intf_pins hbm_sc_18/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_18_m_axi [get_bd_intf_ports HBM_AXI_18] [get_bd_intf_pins hbm_bnd_18/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_19_M00_AXI [get_bd_intf_pins hbm_bnd_19/s_axi] [get_bd_intf_pins hbm_sc_19/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_19_m_axi [get_bd_intf_ports HBM_AXI_19] [get_bd_intf_pins hbm_bnd_19/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_20_M00_AXI [get_bd_intf_pins hbm_bnd_20/s_axi] [get_bd_intf_pins hbm_sc_20/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_20_m_axi [get_bd_intf_ports HBM_AXI_20] [get_bd_intf_pins hbm_bnd_20/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_21_M00_AXI [get_bd_intf_pins hbm_bnd_21/s_axi] [get_bd_intf_pins hbm_sc_21/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_21_m_axi [get_bd_intf_ports HBM_AXI_21] [get_bd_intf_pins hbm_bnd_21/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_22_M00_AXI [get_bd_intf_pins hbm_bnd_22/s_axi] [get_bd_intf_pins hbm_sc_22/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_22_m_axi [get_bd_intf_ports HBM_AXI_22] [get_bd_intf_pins hbm_bnd_22/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_23_M00_AXI [get_bd_intf_pins hbm_bnd_23/s_axi] [get_bd_intf_pins hbm_sc_23/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_23_m_axi [get_bd_intf_ports HBM_AXI_23] [get_bd_intf_pins hbm_bnd_23/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_24_M00_AXI [get_bd_intf_pins hbm_bnd_24/s_axi] [get_bd_intf_pins hbm_sc_24/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_24_m_axi [get_bd_intf_ports HBM_AXI_24] [get_bd_intf_pins hbm_bnd_24/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_25_M00_AXI [get_bd_intf_pins hbm_bnd_25/s_axi] [get_bd_intf_pins hbm_sc_25/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_25_m_axi [get_bd_intf_ports HBM_AXI_25] [get_bd_intf_pins hbm_bnd_25/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_26_M00_AXI [get_bd_intf_pins hbm_bnd_26/s_axi] [get_bd_intf_pins hbm_sc_26/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_26_m_axi [get_bd_intf_ports HBM_AXI_26] [get_bd_intf_pins hbm_bnd_26/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_27_M00_AXI [get_bd_intf_pins hbm_bnd_27/s_axi] [get_bd_intf_pins hbm_sc_27/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_27_m_axi [get_bd_intf_ports HBM_AXI_27] [get_bd_intf_pins hbm_bnd_27/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_28_M00_AXI [get_bd_intf_pins hbm_bnd_28/s_axi] [get_bd_intf_pins hbm_sc_28/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_28_m_axi [get_bd_intf_ports HBM_AXI_28] [get_bd_intf_pins hbm_bnd_28/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_29_M00_AXI [get_bd_intf_pins hbm_bnd_29/s_axi] [get_bd_intf_pins hbm_sc_29/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_29_m_axi [get_bd_intf_ports HBM_AXI_29] [get_bd_intf_pins hbm_bnd_29/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_30_M00_AXI [get_bd_intf_pins hbm_bnd_30/s_axi] [get_bd_intf_pins hbm_sc_30/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_30_m_axi [get_bd_intf_ports HBM_AXI_30] [get_bd_intf_pins hbm_bnd_30/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_31_M00_AXI [get_bd_intf_pins hbm_bnd_31/s_axi] [get_bd_intf_pins hbm_sc_31/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_31_m_axi [get_bd_intf_ports HBM_AXI_31] [get_bd_intf_pins hbm_bnd_31/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_32_M00_AXI [get_bd_intf_pins hbm_bnd_32/s_axi] [get_bd_intf_pins hbm_sc_32/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_32_m_axi [get_bd_intf_ports HBM_AXI_32] [get_bd_intf_pins hbm_bnd_32/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_33_M00_AXI [get_bd_intf_pins hbm_bnd_33/s_axi] [get_bd_intf_pins hbm_sc_33/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_33_m_axi [get_bd_intf_ports HBM_AXI_33] [get_bd_intf_pins hbm_bnd_33/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_34_M00_AXI [get_bd_intf_pins hbm_bnd_34/s_axi] [get_bd_intf_pins hbm_sc_34/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_34_m_axi [get_bd_intf_ports HBM_AXI_34] [get_bd_intf_pins hbm_bnd_34/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_35_M00_AXI [get_bd_intf_pins hbm_bnd_35/s_axi] [get_bd_intf_pins hbm_sc_35/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_35_m_axi [get_bd_intf_ports HBM_AXI_35] [get_bd_intf_pins hbm_bnd_35/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_36_M00_AXI [get_bd_intf_pins hbm_bnd_36/s_axi] [get_bd_intf_pins hbm_sc_36/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_36_m_axi [get_bd_intf_ports HBM_AXI_36] [get_bd_intf_pins hbm_bnd_36/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_37_M00_AXI [get_bd_intf_pins hbm_bnd_37/s_axi] [get_bd_intf_pins hbm_sc_37/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_37_m_axi [get_bd_intf_ports HBM_AXI_37] [get_bd_intf_pins hbm_bnd_37/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_38_M00_AXI [get_bd_intf_pins hbm_bnd_38/s_axi] [get_bd_intf_pins hbm_sc_38/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_38_m_axi [get_bd_intf_ports HBM_AXI_38] [get_bd_intf_pins hbm_bnd_38/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_39_M00_AXI [get_bd_intf_pins hbm_bnd_39/s_axi] [get_bd_intf_pins hbm_sc_39/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_39_m_axi [get_bd_intf_ports HBM_AXI_39] [get_bd_intf_pins hbm_bnd_39/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_40_M00_AXI [get_bd_intf_pins hbm_bnd_40/s_axi] [get_bd_intf_pins hbm_sc_40/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_40_m_axi [get_bd_intf_ports HBM_AXI_40] [get_bd_intf_pins hbm_bnd_40/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_41_M00_AXI [get_bd_intf_pins hbm_bnd_41/s_axi] [get_bd_intf_pins hbm_sc_41/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_41_m_axi [get_bd_intf_ports HBM_AXI_41] [get_bd_intf_pins hbm_bnd_41/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_42_M00_AXI [get_bd_intf_pins hbm_bnd_42/s_axi] [get_bd_intf_pins hbm_sc_42/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_42_m_axi [get_bd_intf_ports HBM_AXI_42] [get_bd_intf_pins hbm_bnd_42/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_43_M00_AXI [get_bd_intf_pins hbm_bnd_43/s_axi] [get_bd_intf_pins hbm_sc_43/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_43_m_axi [get_bd_intf_ports HBM_AXI_43] [get_bd_intf_pins hbm_bnd_43/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_44_M00_AXI [get_bd_intf_pins hbm_bnd_44/s_axi] [get_bd_intf_pins hbm_sc_44/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_44_m_axi [get_bd_intf_ports HBM_AXI_44] [get_bd_intf_pins hbm_bnd_44/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_45_M00_AXI [get_bd_intf_pins hbm_bnd_45/s_axi] [get_bd_intf_pins hbm_sc_45/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_45_m_axi [get_bd_intf_ports HBM_AXI_45] [get_bd_intf_pins hbm_bnd_45/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_46_M00_AXI [get_bd_intf_pins hbm_bnd_46/s_axi] [get_bd_intf_pins hbm_sc_46/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_46_m_axi [get_bd_intf_ports HBM_AXI_46] [get_bd_intf_pins hbm_bnd_46/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_47_M00_AXI [get_bd_intf_pins hbm_bnd_47/s_axi] [get_bd_intf_pins hbm_sc_47/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_47_m_axi [get_bd_intf_ports HBM_AXI_47] [get_bd_intf_pins hbm_bnd_47/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_48_M00_AXI [get_bd_intf_pins hbm_bnd_48/s_axi] [get_bd_intf_pins hbm_sc_48/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_48_m_axi [get_bd_intf_ports HBM_AXI_48] [get_bd_intf_pins hbm_bnd_48/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_49_M00_AXI [get_bd_intf_pins hbm_bnd_49/s_axi] [get_bd_intf_pins hbm_sc_49/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_49_m_axi [get_bd_intf_ports HBM_AXI_49] [get_bd_intf_pins hbm_bnd_49/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_50_M00_AXI [get_bd_intf_pins hbm_bnd_50/s_axi] [get_bd_intf_pins hbm_sc_50/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_50_m_axi [get_bd_intf_ports HBM_AXI_50] [get_bd_intf_pins hbm_bnd_50/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_51_M00_AXI [get_bd_intf_pins hbm_bnd_51/s_axi] [get_bd_intf_pins hbm_sc_51/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_51_m_axi [get_bd_intf_ports HBM_AXI_51] [get_bd_intf_pins hbm_bnd_51/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_52_M00_AXI [get_bd_intf_pins hbm_bnd_52/s_axi] [get_bd_intf_pins hbm_sc_52/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_52_m_axi [get_bd_intf_ports HBM_AXI_52] [get_bd_intf_pins hbm_bnd_52/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_53_M00_AXI [get_bd_intf_pins hbm_bnd_53/s_axi] [get_bd_intf_pins hbm_sc_53/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_53_m_axi [get_bd_intf_ports HBM_AXI_53] [get_bd_intf_pins hbm_bnd_53/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_54_M00_AXI [get_bd_intf_pins hbm_bnd_54/s_axi] [get_bd_intf_pins hbm_sc_54/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_54_m_axi [get_bd_intf_ports HBM_AXI_54] [get_bd_intf_pins hbm_bnd_54/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_55_M00_AXI [get_bd_intf_pins hbm_bnd_55/s_axi] [get_bd_intf_pins hbm_sc_55/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_55_m_axi [get_bd_intf_ports HBM_AXI_55] [get_bd_intf_pins hbm_bnd_55/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_56_M00_AXI [get_bd_intf_pins hbm_bnd_56/s_axi] [get_bd_intf_pins hbm_sc_56/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_56_m_axi [get_bd_intf_ports HBM_AXI_56] [get_bd_intf_pins hbm_bnd_56/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_57_M00_AXI [get_bd_intf_pins hbm_bnd_57/s_axi] [get_bd_intf_pins hbm_sc_57/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_57_m_axi [get_bd_intf_ports HBM_AXI_57] [get_bd_intf_pins hbm_bnd_57/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_58_M00_AXI [get_bd_intf_pins hbm_bnd_58/s_axi] [get_bd_intf_pins hbm_sc_58/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_58_m_axi [get_bd_intf_ports HBM_AXI_58] [get_bd_intf_pins hbm_bnd_58/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_59_M00_AXI [get_bd_intf_pins hbm_bnd_59/s_axi] [get_bd_intf_pins hbm_sc_59/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_59_m_axi [get_bd_intf_ports HBM_AXI_59] [get_bd_intf_pins hbm_bnd_59/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_60_M00_AXI [get_bd_intf_pins hbm_bnd_60/s_axi] [get_bd_intf_pins hbm_sc_60/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_60_m_axi [get_bd_intf_ports HBM_AXI_60] [get_bd_intf_pins hbm_bnd_60/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_61_M00_AXI [get_bd_intf_pins hbm_bnd_61/s_axi] [get_bd_intf_pins hbm_sc_61/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_61_m_axi [get_bd_intf_ports HBM_AXI_61] [get_bd_intf_pins hbm_bnd_61/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_62_M00_AXI [get_bd_intf_pins hbm_bnd_62/s_axi] [get_bd_intf_pins hbm_sc_62/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_62_m_axi [get_bd_intf_ports HBM_AXI_62] [get_bd_intf_pins hbm_bnd_62/m_axi]
+  connect_bd_intf_net -intf_net hbm_sc_63_M00_AXI [get_bd_intf_pins hbm_bnd_63/s_axi] [get_bd_intf_pins hbm_sc_63/M00_AXI]
+  connect_bd_intf_net -intf_net hbm_bnd_63_m_axi [get_bd_intf_ports HBM_AXI_63] [get_bd_intf_pins hbm_bnd_63/m_axi]
   connect_bd_intf_net -intf_net hbm_vnoc_00_M00_INI [get_bd_intf_ports HBM_VNOC_INI_00] [get_bd_intf_pins hbm_vnoc_00/M00_INI]
   connect_bd_intf_net -intf_net hbm_vnoc_01_M00_INI [get_bd_intf_ports HBM_VNOC_INI_01] [get_bd_intf_pins hbm_vnoc_01/M00_INI]
   connect_bd_intf_net -intf_net hbm_vnoc_02_M00_INI [get_bd_intf_ports HBM_VNOC_INI_02] [get_bd_intf_pins hbm_vnoc_02/M00_INI]
@@ -3364,13 +3693,83 @@ proc create_root_design { parentCell } {
   connect_bd_intf_net -intf_net traffic_virt_4_m_axi_gmem0 [get_bd_intf_pins axi_noc_1/S00_AXI] [get_bd_intf_pins traffic_virt_4/m_axi_gmem0]
 
   # Create port connections
+  connect_bd_net -net hbm_reset_bnd_interconnect_aresetn  [get_bd_pins hbm_reset_bnd/interconnect_aresetn] \
+  [get_bd_pins hbm_bnd_00/aresetn] \
+  [get_bd_pins hbm_bnd_01/aresetn] \
+  [get_bd_pins hbm_bnd_02/aresetn] \
+  [get_bd_pins hbm_bnd_03/aresetn] \
+  [get_bd_pins hbm_bnd_04/aresetn] \
+  [get_bd_pins hbm_bnd_05/aresetn] \
+  [get_bd_pins hbm_bnd_06/aresetn] \
+  [get_bd_pins hbm_bnd_07/aresetn] \
+  [get_bd_pins hbm_bnd_08/aresetn] \
+  [get_bd_pins hbm_bnd_09/aresetn] \
+  [get_bd_pins hbm_bnd_10/aresetn] \
+  [get_bd_pins hbm_bnd_11/aresetn] \
+  [get_bd_pins hbm_bnd_12/aresetn] \
+  [get_bd_pins hbm_bnd_13/aresetn] \
+  [get_bd_pins hbm_bnd_14/aresetn] \
+  [get_bd_pins hbm_bnd_15/aresetn] \
+  [get_bd_pins hbm_bnd_16/aresetn] \
+  [get_bd_pins hbm_bnd_17/aresetn] \
+  [get_bd_pins hbm_bnd_18/aresetn] \
+  [get_bd_pins hbm_bnd_19/aresetn] \
+  [get_bd_pins hbm_bnd_20/aresetn] \
+  [get_bd_pins hbm_bnd_21/aresetn] \
+  [get_bd_pins hbm_bnd_22/aresetn] \
+  [get_bd_pins hbm_bnd_23/aresetn] \
+  [get_bd_pins hbm_bnd_24/aresetn] \
+  [get_bd_pins hbm_bnd_25/aresetn] \
+  [get_bd_pins hbm_bnd_26/aresetn] \
+  [get_bd_pins hbm_bnd_27/aresetn] \
+  [get_bd_pins hbm_bnd_28/aresetn] \
+  [get_bd_pins hbm_bnd_29/aresetn] \
+  [get_bd_pins hbm_bnd_30/aresetn] \
+  [get_bd_pins hbm_bnd_31/aresetn] \
+  [get_bd_pins hbm_bnd_32/aresetn] \
+  [get_bd_pins hbm_bnd_33/aresetn] \
+  [get_bd_pins hbm_bnd_34/aresetn] \
+  [get_bd_pins hbm_bnd_35/aresetn] \
+  [get_bd_pins hbm_bnd_36/aresetn] \
+  [get_bd_pins hbm_bnd_37/aresetn] \
+  [get_bd_pins hbm_bnd_38/aresetn] \
+  [get_bd_pins hbm_bnd_39/aresetn] \
+  [get_bd_pins hbm_bnd_40/aresetn] \
+  [get_bd_pins hbm_bnd_41/aresetn] \
+  [get_bd_pins hbm_bnd_42/aresetn] \
+  [get_bd_pins hbm_bnd_43/aresetn] \
+  [get_bd_pins hbm_bnd_44/aresetn] \
+  [get_bd_pins hbm_bnd_45/aresetn] \
+  [get_bd_pins hbm_bnd_46/aresetn] \
+  [get_bd_pins hbm_bnd_47/aresetn] \
+  [get_bd_pins hbm_bnd_48/aresetn] \
+  [get_bd_pins hbm_bnd_49/aresetn] \
+  [get_bd_pins hbm_bnd_50/aresetn] \
+  [get_bd_pins hbm_bnd_51/aresetn] \
+  [get_bd_pins hbm_bnd_52/aresetn] \
+  [get_bd_pins hbm_bnd_53/aresetn] \
+  [get_bd_pins hbm_bnd_54/aresetn] \
+  [get_bd_pins hbm_bnd_55/aresetn] \
+  [get_bd_pins hbm_bnd_56/aresetn] \
+  [get_bd_pins hbm_bnd_57/aresetn] \
+  [get_bd_pins hbm_bnd_58/aresetn] \
+  [get_bd_pins hbm_bnd_59/aresetn] \
+  [get_bd_pins hbm_bnd_60/aresetn] \
+  [get_bd_pins hbm_bnd_61/aresetn] \
+  [get_bd_pins hbm_bnd_62/aresetn] \
+  [get_bd_pins hbm_bnd_63/aresetn]
   connect_bd_net -net arstn_1  [get_bd_ports arstn] \
-  [get_bd_pins c_shift_ram_0/D]
+  [get_bd_pins hbm_reset_bnd/ext_reset_in] \
+  [get_bd_pins rst_spine_sync/ext_reset_in]
   # The reconfigurable region's interconnect_aresetn spine.
   #
   # arstn arrives already registered by the static shell (service_rst_pipe_slr0)
-  # and is registered again here before fanning out to every smartconnect,
-  # kernel and NoC bridge in the region.
+  # and enters the region through a proc_sys_reset (an XPM synchroniser), as in
+  # every module the linker builds, before fanning out to every smartconnect,
+  # kernel and NoC bridge in the region. A module built against the abstract
+  # shell cannot time a plain register on this path: user_clk is created on the
+  # module's clock pin, so the static insertion delay of the launch clock shows
+  # up as skew.
   #
   # This used to run through a util_ds_buf BUFG_FABRIC. A fabric clock buffer is
   # a single fixed site: the placer cannot move it toward the loads and cannot
@@ -3379,7 +3778,7 @@ proc create_root_design { parentCell } {
   # (98.3%) was pure routing over a single logic level -- the buffer itself --
   # and it was the critical path of the whole region, with and without a debug
   # ILA present.
-  connect_bd_net -net c_shift_ram_0_Q  [get_bd_pins c_shift_ram_0/Q] \
+  connect_bd_net -net rst_spine_sync_peripheral_aresetn  [get_bd_pins rst_spine_sync/peripheral_aresetn] \
   [get_bd_pins ilreduced_logic_0/Op1]
   connect_bd_net -net clk_wizard_0_clk_out1  [get_bd_ports user_clk] \
   [get_bd_pins ddr_noc_0/aclk0] \
@@ -3577,7 +3976,7 @@ proc create_root_design { parentCell } {
   [get_bd_pins noc_virt_03/aclk0] \
   [get_bd_pins axi_noc_1/aclk0] \
   [get_bd_pins axi_noc_0/aclk0] \
-  [get_bd_pins c_shift_ram_0/CLK] \
+  [get_bd_pins rst_spine_sync/slowest_sync_clk] \
   [get_bd_pins rst_repl_hbm_sc/CLK] \
   [get_bd_pins rst_repl_hbm_bw/CLK] \
   [get_bd_pins rst_repl_misc/CLK]
@@ -3749,70 +4148,135 @@ proc create_root_design { parentCell } {
   [get_bd_pins traffic_virt_3/ap_rst_n] \
   [get_bd_pins traffic_virt_4/ap_rst_n]
   connect_bd_net -net static_region_clk_1  [get_bd_ports static_region_clk] \
+  [get_bd_pins hbm_reset_bnd/slowest_sync_clk] \
   [get_bd_pins hbm_sc_00/aclk1] \
+  [get_bd_pins hbm_bnd_00/aclk] \
   [get_bd_pins hbm_sc_01/aclk1] \
+  [get_bd_pins hbm_bnd_01/aclk] \
   [get_bd_pins hbm_sc_02/aclk1] \
+  [get_bd_pins hbm_bnd_02/aclk] \
   [get_bd_pins hbm_sc_03/aclk1] \
+  [get_bd_pins hbm_bnd_03/aclk] \
   [get_bd_pins hbm_sc_04/aclk1] \
+  [get_bd_pins hbm_bnd_04/aclk] \
   [get_bd_pins hbm_sc_05/aclk1] \
+  [get_bd_pins hbm_bnd_05/aclk] \
   [get_bd_pins hbm_sc_06/aclk1] \
+  [get_bd_pins hbm_bnd_06/aclk] \
   [get_bd_pins hbm_sc_07/aclk1] \
+  [get_bd_pins hbm_bnd_07/aclk] \
   [get_bd_pins hbm_sc_08/aclk1] \
+  [get_bd_pins hbm_bnd_08/aclk] \
   [get_bd_pins hbm_sc_09/aclk1] \
+  [get_bd_pins hbm_bnd_09/aclk] \
   [get_bd_pins hbm_sc_10/aclk1] \
+  [get_bd_pins hbm_bnd_10/aclk] \
   [get_bd_pins hbm_sc_11/aclk1] \
+  [get_bd_pins hbm_bnd_11/aclk] \
   [get_bd_pins hbm_sc_12/aclk1] \
+  [get_bd_pins hbm_bnd_12/aclk] \
   [get_bd_pins hbm_sc_13/aclk1] \
+  [get_bd_pins hbm_bnd_13/aclk] \
   [get_bd_pins hbm_sc_14/aclk1] \
+  [get_bd_pins hbm_bnd_14/aclk] \
   [get_bd_pins hbm_sc_15/aclk1] \
+  [get_bd_pins hbm_bnd_15/aclk] \
   [get_bd_pins hbm_sc_16/aclk1] \
+  [get_bd_pins hbm_bnd_16/aclk] \
   [get_bd_pins hbm_sc_17/aclk1] \
+  [get_bd_pins hbm_bnd_17/aclk] \
   [get_bd_pins hbm_sc_18/aclk1] \
+  [get_bd_pins hbm_bnd_18/aclk] \
   [get_bd_pins hbm_sc_19/aclk1] \
+  [get_bd_pins hbm_bnd_19/aclk] \
   [get_bd_pins hbm_sc_20/aclk1] \
+  [get_bd_pins hbm_bnd_20/aclk] \
   [get_bd_pins hbm_sc_21/aclk1] \
+  [get_bd_pins hbm_bnd_21/aclk] \
   [get_bd_pins hbm_sc_22/aclk1] \
+  [get_bd_pins hbm_bnd_22/aclk] \
   [get_bd_pins hbm_sc_23/aclk1] \
+  [get_bd_pins hbm_bnd_23/aclk] \
   [get_bd_pins hbm_sc_24/aclk1] \
+  [get_bd_pins hbm_bnd_24/aclk] \
   [get_bd_pins hbm_sc_25/aclk1] \
+  [get_bd_pins hbm_bnd_25/aclk] \
   [get_bd_pins hbm_sc_26/aclk1] \
+  [get_bd_pins hbm_bnd_26/aclk] \
   [get_bd_pins hbm_sc_27/aclk1] \
+  [get_bd_pins hbm_bnd_27/aclk] \
   [get_bd_pins hbm_sc_28/aclk1] \
+  [get_bd_pins hbm_bnd_28/aclk] \
   [get_bd_pins hbm_sc_29/aclk1] \
+  [get_bd_pins hbm_bnd_29/aclk] \
   [get_bd_pins hbm_sc_30/aclk1] \
+  [get_bd_pins hbm_bnd_30/aclk] \
   [get_bd_pins hbm_sc_31/aclk1] \
+  [get_bd_pins hbm_bnd_31/aclk] \
   [get_bd_pins hbm_sc_32/aclk1] \
+  [get_bd_pins hbm_bnd_32/aclk] \
   [get_bd_pins hbm_sc_33/aclk1] \
+  [get_bd_pins hbm_bnd_33/aclk] \
   [get_bd_pins hbm_sc_34/aclk1] \
+  [get_bd_pins hbm_bnd_34/aclk] \
   [get_bd_pins hbm_sc_35/aclk1] \
+  [get_bd_pins hbm_bnd_35/aclk] \
   [get_bd_pins hbm_sc_36/aclk1] \
+  [get_bd_pins hbm_bnd_36/aclk] \
   [get_bd_pins hbm_sc_37/aclk1] \
+  [get_bd_pins hbm_bnd_37/aclk] \
   [get_bd_pins hbm_sc_38/aclk1] \
+  [get_bd_pins hbm_bnd_38/aclk] \
   [get_bd_pins hbm_sc_39/aclk1] \
+  [get_bd_pins hbm_bnd_39/aclk] \
   [get_bd_pins hbm_sc_40/aclk1] \
+  [get_bd_pins hbm_bnd_40/aclk] \
   [get_bd_pins hbm_sc_41/aclk1] \
+  [get_bd_pins hbm_bnd_41/aclk] \
   [get_bd_pins hbm_sc_42/aclk1] \
+  [get_bd_pins hbm_bnd_42/aclk] \
   [get_bd_pins hbm_sc_43/aclk1] \
+  [get_bd_pins hbm_bnd_43/aclk] \
   [get_bd_pins hbm_sc_44/aclk1] \
+  [get_bd_pins hbm_bnd_44/aclk] \
   [get_bd_pins hbm_sc_45/aclk1] \
+  [get_bd_pins hbm_bnd_45/aclk] \
   [get_bd_pins hbm_sc_46/aclk1] \
+  [get_bd_pins hbm_bnd_46/aclk] \
   [get_bd_pins hbm_sc_47/aclk1] \
+  [get_bd_pins hbm_bnd_47/aclk] \
   [get_bd_pins hbm_sc_48/aclk1] \
+  [get_bd_pins hbm_bnd_48/aclk] \
   [get_bd_pins hbm_sc_49/aclk1] \
+  [get_bd_pins hbm_bnd_49/aclk] \
   [get_bd_pins hbm_sc_50/aclk1] \
+  [get_bd_pins hbm_bnd_50/aclk] \
   [get_bd_pins hbm_sc_51/aclk1] \
+  [get_bd_pins hbm_bnd_51/aclk] \
   [get_bd_pins hbm_sc_52/aclk1] \
+  [get_bd_pins hbm_bnd_52/aclk] \
   [get_bd_pins hbm_sc_53/aclk1] \
+  [get_bd_pins hbm_bnd_53/aclk] \
   [get_bd_pins hbm_sc_54/aclk1] \
+  [get_bd_pins hbm_bnd_54/aclk] \
   [get_bd_pins hbm_sc_55/aclk1] \
+  [get_bd_pins hbm_bnd_55/aclk] \
   [get_bd_pins hbm_sc_56/aclk1] \
+  [get_bd_pins hbm_bnd_56/aclk] \
   [get_bd_pins hbm_sc_57/aclk1] \
+  [get_bd_pins hbm_bnd_57/aclk] \
   [get_bd_pins hbm_sc_58/aclk1] \
+  [get_bd_pins hbm_bnd_58/aclk] \
   [get_bd_pins hbm_sc_59/aclk1] \
+  [get_bd_pins hbm_bnd_59/aclk] \
   [get_bd_pins hbm_sc_60/aclk1] \
+  [get_bd_pins hbm_bnd_60/aclk] \
   [get_bd_pins hbm_sc_61/aclk1] \
+  [get_bd_pins hbm_bnd_61/aclk] \
   [get_bd_pins hbm_sc_62/aclk1] \
-  [get_bd_pins hbm_sc_63/aclk1]
+  [get_bd_pins hbm_bnd_62/aclk] \
+  [get_bd_pins hbm_sc_63/aclk1] \
+  [get_bd_pins hbm_bnd_63/aclk]
   connect_bd_net -net xlconstant_0_dout  [get_bd_pins xlconstant_0/dout] \
   [get_bd_pins dcmac_axis_noc_s_0/M00_AXIS_tready] \
   [get_bd_pins dcmac_axis_noc_s_1/M00_AXIS_tready] \
@@ -3822,6 +4286,95 @@ proc create_root_design { parentCell } {
   [get_bd_pins dcmac_axis_noc_s_5/M00_AXIS_tready] \
   [get_bd_pins dcmac_axis_noc_s_6/M00_AXIS_tready] \
   [get_bd_pins dcmac_axis_noc_s_7/M00_AXIS_tready]
+
+  # Kernel resets and control ports, as the linker builds them in a linked module: every HLS
+  # kernel takes its reset from a register of its own after its family's replica, and reaches
+  # s_axi_control through an AXI4-Lite register slice of its own, reset by that register. One
+  # replica driving every kernel of the region, or one SmartConnect driving the address and write
+  # data of 16 kernels spread across it, does not reach the far loads within a period. Kernels
+  # leave reset one cycle after the interconnect.
+  foreach kernel [lsort -dictionary [get_bd_cells -filter {VLNV =~ "xilinx.com:hls:*"}]] {
+    set name [string trimleft $kernel /]
+    set rst_pin [get_bd_pins -quiet $kernel/ap_rst_n]
+    set rst_net [get_bd_nets -quiet -of_objects $rst_pin]
+    if {$rst_net eq ""} { continue }
+    set replica_q [get_bd_pins -of_objects $rst_net -filter {DIR == O}]
+    disconnect_bd_net $rst_net $rst_pin
+    set leaf [ create_bd_cell -type ip -vlnv xilinx.com:ip:c_shift_ram:12.0 rst_leaf_$name ]
+    set_property -dict [list CONFIG.Depth {1} CONFIG.Width {1}] $leaf
+    connect_bd_net [get_bd_pins $leaf/CLK] [get_bd_pins $kernel/ap_clk]
+    connect_bd_net [get_bd_pins $leaf/D] $replica_q
+    connect_bd_net [get_bd_pins $leaf/Q] $rst_pin
+
+    set ctl [get_bd_intf_pins -quiet $kernel/s_axi_control]
+    set ctl_net [get_bd_intf_nets -quiet -of_objects $ctl]
+    if {$ctl_net eq ""} { continue }
+    set mi [get_bd_intf_pins -of_objects $ctl_net -filter {MODE == Master}]
+    delete_bd_objs $ctl_net
+    set rs [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_register_slice:2.1 axil_rs_$name ]
+    set_property -dict [list \
+      CONFIG.PROTOCOL {AXI4LITE} \
+      CONFIG.DATA_WIDTH [get_property CONFIG.DATA_WIDTH $ctl] \
+      CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH $ctl] \
+      CONFIG.MAX_BURST_LENGTH {1} \
+      CONFIG.REG_AW {1} CONFIG.REG_AR {1} CONFIG.REG_W {1} CONFIG.REG_R {1} CONFIG.REG_B {1} \
+    ] $rs
+    connect_bd_net [get_bd_pins $rs/aclk] [get_bd_pins $kernel/ap_clk]
+    connect_bd_net [get_bd_pins $rs/aresetn] [get_bd_pins $leaf/Q]
+    connect_bd_intf_net $mi [get_bd_intf_pins $rs/S_AXI]
+    connect_bd_intf_net [get_bd_intf_pins $rs/M_AXI] $ctl
+  }
+
+  # A guard in front of every kernel AXI4 master that reaches the NoC on its own (DDR, host);
+  # the HBM ports go through hbm_sc_* to the static strip, which does the same for them. Under
+  # BLOCK and FORCE a guard empties its NoC port whatever the kernel does (see slash_noc_guard.sv),
+  # so the region can be reconfigured or reset with nothing left in an NMU.
+  set guard_drained {}
+  foreach kernel [lsort -dictionary [get_bd_cells -filter {VLNV =~ "xilinx.com:hls:*"}]] {
+    set name [string trimleft $kernel /]
+    foreach mp [lsort [get_bd_intf_pins -quiet -of_objects $kernel -filter {MODE == Master && VLNV =~ "xilinx.com:interface:aximm_rtl:*"}]] {
+      set net [get_bd_intf_nets -quiet -of_objects $mp]
+      if {$net eq ""} { continue }
+      set dst [get_bd_intf_pins -of_objects $net -filter {MODE == Slave}]
+      if {[string match "/hbm_sc_*" $dst]} { continue }
+      set g "guard_${name}_[get_property NAME $mp]"
+      set idw [get_property CONFIG.ID_WIDTH $mp]
+      if {$idw eq "" || $idw < 1} { set idw 1 }
+      delete_bd_objs $net
+      set gc [ create_bd_cell -type ip -vlnv amd.com:slash:noc_guard:1.0 $g ]
+      set_property -dict [list \
+        CONFIG.DATA_WIDTH [get_property CONFIG.DATA_WIDTH $mp] \
+        CONFIG.ADDR_WIDTH [get_property CONFIG.ADDR_WIDTH $mp] \
+        CONFIG.ID_WIDTH $idw \
+      ] $gc
+      connect_bd_intf_net $mp [get_bd_intf_pins $gc/s_axi]
+      connect_bd_intf_net [get_bd_intf_pins $gc/m_axi] $dst
+      connect_bd_net [get_bd_pins $gc/aclk] [get_bd_pins $kernel/ap_clk]
+      set grst [get_bd_pins -quiet rst_leaf_$name/Q]
+      if {$grst eq ""} { set grst [get_bd_pins ilreduced_logic_0/Res] }
+      connect_bd_net [get_bd_pins $gc/aresetn] $grst
+      connect_bd_net [get_bd_ports user_block] [get_bd_pins $gc/block_in]
+      connect_bd_net [get_bd_ports user_force] [get_bd_pins $gc/force_in]
+      lappend guard_drained [get_bd_pins $gc/drained]
+    }
+  }
+  if {[llength $guard_drained]} {
+    set guard_cat [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconcat:1.0 guard_drained_cat ]
+    set_property CONFIG.NUM_PORTS [llength $guard_drained] $guard_cat
+    set guard_and [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilreduced_logic:1.0 guard_drained_and ]
+    set_property -dict [list CONFIG.C_OPERATION {and} CONFIG.C_SIZE [llength $guard_drained]] $guard_and
+    set i 0
+    foreach d $guard_drained {
+      connect_bd_net $d [get_bd_pins $guard_cat/In$i]
+      incr i
+    }
+    connect_bd_net [get_bd_pins $guard_cat/dout] [get_bd_pins $guard_and/Op1]
+    connect_bd_net [get_bd_pins $guard_and/Res] [get_bd_ports user_drained]
+  } else {
+    set guard_one [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilconstant:1.0 guard_drained_one ]
+    set_property -dict [list CONFIG.CONST_WIDTH {1} CONFIG.CONST_VAL {1}] $guard_one
+    connect_bd_net [get_bd_pins $guard_one/dout] [get_bd_ports user_drained]
+  }
 
   # Create address segments
   assign_bd_address -offset 0x060000000000 -range 0x000800000000 -target_address_space [get_bd_addr_spaces ddr_bandwidth_64/Data_m_axi_gmem0] [get_bd_addr_segs M00_INI/Reg] -force
@@ -4064,6 +4617,10 @@ proc create_root_design { parentCell } {
 
   # Restore current instance
   current_bd_instance $oldCurInst
+
+  # The user region's control path on ctrl_clk, the static's fixed 100 MHz (common/scripts/ctrl_clock.tcl).
+  source [file normalize [file join [file dirname [file normalize [info script]]] .. .. common scripts ctrl_clock.tcl]]
+  slash_ctrl_clock
 
   validate_bd_design
   save_bd_design

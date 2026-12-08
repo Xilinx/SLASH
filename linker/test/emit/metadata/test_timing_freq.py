@@ -184,3 +184,74 @@ def test_hold_violation_fails_the_gate(tmp_path):
             ignore_failure=False,
             noninteractive=True,
         )
+
+
+# ---- per-clock slacks (user clock and HBM boundary clock) ----
+
+def _write_clock_slack(path: Path, lines: list[str]) -> None:
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_user_cap_uses_user_clock_slack_not_design_wns(tmp_path):
+    sm = tmp_path / "system_map.xml"
+    _write_system_map(sm, 250_000_000)
+    rpt = tmp_path / "report_timing.txt"
+    # the boundary clock fails
+    _write_timing_report(rpt, wns_ns=-0.500)
+    slack = tmp_path / "clock_slack.txt"
+    _write_clock_slack(slack, ["user user_clk 4.000 0.120",
+                               "boundary clkout1_primitive_1 2.222 -0.500"])
+    final = timing_freq.apply_timing_frequency_cap(
+        project_name="p", system_map_path=sm, timing_report=rpt, clock_slack_path=slack)
+    assert final == 250_000_000
+    assert timing_freq.read_system_map_clock_hz(sm) == 250_000_000
+
+
+def test_user_cap_falls_back_to_design_wns_without_slack_file(tmp_path):
+    sm = tmp_path / "system_map.xml"
+    _write_system_map(sm, 250_000_000)
+    rpt = tmp_path / "report_timing.txt"
+    _write_timing_report(rpt, wns_ns=-1.000)
+    final = timing_freq.apply_timing_frequency_cap(
+        project_name="p", system_map_path=sm, timing_report=rpt,
+        clock_slack_path=tmp_path / "missing.txt")
+    assert final == 200_000_000
+
+
+def test_boundary_cap_keeps_nominal_when_met(tmp_path):
+    sm = tmp_path / "system_map.xml"
+    _write_system_map(sm, 250_000_000)
+    slack = tmp_path / "clock_slack.txt"
+    _write_clock_slack(slack, ["user user_clk 4.000 0.120",
+                               "boundary clkout1_primitive_1 2.222 0.050"])
+    final = timing_freq.apply_boundary_clock_cap(
+        system_map_path=sm, clock_slack_path=slack)
+    # round(1e9 / 2.222); positive slack never raises it
+    assert final == 450_045_005
+    assert timing_freq.read_system_map_int(
+        sm, "BoundaryClockFrequency") == final
+    assert timing_freq.read_system_map_clock_hz(sm) == 250_000_000
+
+
+def test_boundary_cap_lowers_on_negative_slack_and_warns(tmp_path, capsys):
+    sm = tmp_path / "system_map.xml"
+    _write_system_map(sm, 250_000_000)
+    slack = tmp_path / "clock_slack.txt"
+    # 2.222 + 0.378 = 2.6 ns -> 384 MHz, below the 400 MHz full-bandwidth point
+    _write_clock_slack(
+        slack, ["boundary a 2.222 -0.100", "boundary b 2.222 -0.378"])
+    final = timing_freq.apply_boundary_clock_cap(
+        system_map_path=sm, clock_slack_path=slack)
+    assert 384_000_000 <= final <= 385_000_000
+    assert "below 400 MHz" in capsys.readouterr().err
+
+
+def test_boundary_cap_skips_without_boundary_clock(tmp_path):
+    sm = tmp_path / "system_map.xml"
+    _write_system_map(sm, 250_000_000)
+    slack = tmp_path / "clock_slack.txt"
+    _write_clock_slack(slack, ["user user_clk 4.000 0.120", "garbage line"])
+    assert timing_freq.apply_boundary_clock_cap(
+        system_map_path=sm, clock_slack_path=slack) is None
+    assert timing_freq.read_system_map_int(
+        sm, "BoundaryClockFrequency") is None

@@ -38,6 +38,8 @@ namespace vrtd {
 enum class ClockRegion : uint32_t {
     Service = VRTD_CLOCK_REGION_SERVICE,
     User = VRTD_CLOCK_REGION_USER,
+    /** The HBM boundary clock, whichever wizard runs it on this shell. */
+    Boundary = VRTD_CLOCK_REGION_BOUNDARY,
 };
 
 enum class HotplugOp : uint8_t {
@@ -70,6 +72,23 @@ struct SensorEntry {
     uint8_t status;     ///< Sensor status code (0x01 = OK).
     int8_t unitMod;     ///< Unit modifier exponent (e.g., -3 for milli-).
     int32_t value;      ///< Sensor reading (apply 10^unitMod to get base unit value).
+};
+
+/**
+ * @brief The user region's HBM strip state, from Device::getRegionStatus() / resetRegion().
+ *
+ * All zero on a shell without a strip. See docs/explanation/hbm-strip.rst for the registers.
+ */
+struct RegionStatus {
+    uint32_t ctrl = 0;     ///< CTRL: bit 0 BLOCK, 1 FORCE, 2 FIFO_RST, 3 RGN_RST.
+    uint32_t status = 0;   ///< STATUS: drained/forced/locked, bit 5 region NoC ports drained, 6 stalled.
+    uint32_t config = 0;   ///< CONFIG: [7:0] ports, [31:24] register set.
+    uint64_t stalled = 0;  ///< HBM ports whose NMU holds transactions that stopped moving.
+
+    /** @brief True when the shell has an HBM strip. */
+    bool hasStrip() const { return config != 0; }
+    /** @brief True when the strip can reset the region and report stalls (register set >= 1). */
+    bool canResetRegion() const { return ((config >> 24) & 0xFFu) >= 1; }
 };
 
 /**
@@ -403,6 +422,23 @@ public:
      */
     std::vector<SensorEntry> getSensorInfo() const;
 
+    /**
+     * @brief Read the user region's HBM strip state (ports that stalled, drain flags).
+     * @throws vrtd::Error on error.
+     */
+    RegionStatus getRegionStatus() const;
+
+    /**
+     * @brief Reset the user region: empty its HBM and NoC ports, hold it in reset, release.
+     *
+     * Kernels lose their state; the loaded design stays loaded. Recovers a region whose kernels
+     * hung with transactions in flight.
+     *
+     * @return The strip state afterwards.
+     * @throws vrtd::Error when the shell cannot reset the region or the ports did not drain.
+     */
+    RegionStatus resetRegion() const;
+
 
     // reconfigureUserRegion()
     // reconfigureServiceRegion()
@@ -435,7 +471,8 @@ private:
            std::function<void(const Device&, std::string_view, uint8_t, uint32_t)> fCfgmemProgramFile,
            std::function<uint32_t(const Device&, ClockRegion)> fGetClockRate,
            std::function<uint32_t(const Device&, ClockRegion, uint32_t, bool)> fSetClockRate,
-           std::function<std::vector<SensorEntry>(const Device&)> fGetSensorInfo);
+           std::function<std::vector<SensorEntry>(const Device&)> fGetSensorInfo,
+           std::function<RegionStatus(const Device&, uint8_t)> fRegionOp);
 
     uint32_t num;
     std::string name;
@@ -461,6 +498,7 @@ private:
     std::function<uint32_t(const Device&, ClockRegion)> fGetClockRate;
     std::function<uint32_t(const Device&, ClockRegion, uint32_t, bool)> fSetClockRate;
     std::function<std::vector<SensorEntry>(const Device&)> fGetSensorInfo;
+    std::function<RegionStatus(const Device&, uint8_t)> fRegionOp;
 };
 
 }

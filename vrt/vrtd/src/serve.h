@@ -90,6 +90,9 @@ struct client {
     bool pending_design_write;
     /** @brief The device on which the pending asynchronous design write is running (non-owning). */
     struct device *pending_design_write_device;
+    /** @brief True when the HBM strip was quiesced cleanly for the pending design write, so it
+     *  may be released once the write succeeds. */
+    bool pending_design_write_strip_release;
     /** @brief True while an asynchronous device operation is in progress for this client. */
     bool pending_async_device_op;
 

@@ -21,7 +21,7 @@
 from __future__ import annotations
 from collections import OrderedDict
 from typing import Dict
-from slashkit.core.floorplan import reset_replica_name
+from slashkit.core.floorplan import reset_leaf_name, reset_replica_name
 from slashkit.core.kernel import KernelInstance
 from slashkit.core.port import BusType
 
@@ -31,8 +31,11 @@ def build_kernel_add_context(instances: Dict[str, KernelInstance]) -> dict:
     Context for your Jinja template:
       - instances:      OrderedDict[name -> KernelInstance]
       - clocks:         [{"src_pin": "<inst>/<pin>"} ...]
-      - resets:         [{"src_pin": "<inst>/<pin>", "replica": "<cell>"} ...]
+      - resets:         [{"src_pin": "<inst>/<pin>", "replica": "<cell>",
+                          "leaf": "<cell>"} ...]
       - reset_replicas: names of the reset replica registers to create
+      - reset_leaves:   [{"name": "<cell>", "replica": "<cell>"} ...], one
+                        register per kernel with a reset port
     """
     ordered = OrderedDict((name, instances[name])
                           for name in sorted(instances.keys()))
@@ -44,15 +47,23 @@ def build_kernel_add_context(instances: Dict[str, KernelInstance]) -> dict:
             phys = inst.kernel.bus_physical_port(p.name) or p.name
             clocks.append({"src_pin": f"{inst.name}/{phys}"})
 
-        # Kernel resets come from a replica of the reset spine: one per SLR that
-        # [floorplan] pins kernels to (placed in that SLR's pblock), one for the rest.
+        # Kernel resets come through two registers: a replica of the reset spine,
+        # one per SLR that [floorplan] pins kernels to (placed in that SLR's
+        # pblock) and one for the rest, then a register of the kernel's own. A
+        # single register cannot reach every kernel of a full region in a clock
+        # period; the replica's fanout is one pin per kernel and each leaf's stays
+        # inside its kernel, so the placer can put every leaf next to its loads.
         slr = inst.params.get("slr")
         replica = reset_replica_name(slr)
+        leaf = reset_leaf_name(inst.name)
         for p in inst.kernel.ports_of_type(BusType.RESET):
             phys = inst.kernel.bus_physical_port(p.name) or p.name
-            resets.append(
-                {"src_pin": f"{inst.name}/{phys}", "replica": replica})
+            resets.append({"src_pin": f"{inst.name}/{phys}",
+                           "replica": replica, "leaf": leaf})
 
     reset_replicas = sorted({r["replica"] for r in resets})
+    reset_leaves = list(OrderedDict(
+        (r["leaf"], {"name": r["leaf"], "replica": r["replica"]})
+        for r in resets).values())
     return {"instances": ordered, "clocks": clocks, "resets": resets,
-            "reset_replicas": reset_replicas}
+            "reset_replicas": reset_replicas, "reset_leaves": reset_leaves}

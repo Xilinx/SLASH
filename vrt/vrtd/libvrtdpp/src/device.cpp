@@ -44,7 +44,8 @@ Device::Device(uint32_t num,
                std::function<void(const Device&, std::string_view, uint8_t, uint32_t)> fCfgmemProgramFile,
                std::function<uint32_t(const Device&, ClockRegion)> fGetClockRate,
                std::function<uint32_t(const Device&, ClockRegion, uint32_t, bool)> fSetClockRate,
-               std::function<std::vector<SensorEntry>(const Device&)> fGetSensorInfo) {
+               std::function<std::vector<SensorEntry>(const Device&)> fGetSensorInfo,
+               std::function<RegionStatus(const Device&, uint8_t)> fRegionOp) {
     this->num = num;
     this->name = name;
     this->bdf = bdf;
@@ -68,6 +69,7 @@ Device::Device(uint32_t num,
     this->fGetClockRate = fGetClockRate;
     this->fSetClockRate = fSetClockRate;
     this->fGetSensorInfo = fGetSensorInfo;
+    this->fRegionOp = fRegionOp;
 }
 
 uint32_t Device::getNum() const noexcept {
@@ -167,6 +169,14 @@ uint32_t Device::setClockRate(ClockRegion region, uint32_t rate_hz, bool roundDo
 
 std::vector<SensorEntry> Device::getSensorInfo() const {
     return fGetSensorInfo(*this);
+}
+
+RegionStatus Device::getRegionStatus() const {
+    return fRegionOp(*this, VRTD_REGION_OP_STATUS);
+}
+
+RegionStatus Device::resetRegion() const {
+    return fRegionOp(*this, VRTD_REGION_OP_RESET);
 }
 
 }

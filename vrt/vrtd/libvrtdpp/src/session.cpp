@@ -183,7 +183,8 @@ Device Session::getDevice(size_t i) const {
         },
         [&](const Device& device, ClockRegion region) { return getClockRate(device, region); },
         [&](const Device& device, ClockRegion region, uint32_t rate_hz, bool roundDown) { return setClockRate(device, region, rate_hz, roundDown); },
-        [&](const Device& device) { return getSensorInfo(device); }
+        [&](const Device& device) { return getSensorInfo(device); },
+        [&](const Device& device, uint8_t op) { return regionOp(device, op); }
     );
 }
 
@@ -260,7 +261,8 @@ Device Session::getDeviceByBdf(std::string_view bdf) const {
         },
         [&](const Device& device, ClockRegion region) { return getClockRate(device, region); },
         [&](const Device& device, ClockRegion region, uint32_t rate_hz, bool roundDown) { return setClockRate(device, region, rate_hz, roundDown); },
-        [&](const Device& device) { return getSensorInfo(device); }
+        [&](const Device& device) { return getSensorInfo(device); },
+        [&](const Device& device, uint8_t op) { return regionOp(device, op); }
     );
 }
 
@@ -717,6 +719,25 @@ int Session::openQdmaQpairFd(const Device& device, uint32_t qid, uint32_t flags)
     }
 
     return qfd;
+}
+
+RegionStatus Session::regionOp(const Device& device, uint8_t op) const {
+    if (isClosed()) {
+        throw Error(VRTD_RET_BAD_LIB_CALL);
+    }
+    std::lock_guard<std::mutex> lk(*m);
+
+    struct vrtd_resp_region_op resp = {};
+    auto ret = vrtd_region_op(fd, device.getNum(), op, &resp);
+    if (ret != VRTD_RET_OK) {
+        throw Error(ret);
+    }
+    RegionStatus st;
+    st.ctrl = resp.ctrl;
+    st.status = resp.status;
+    st.config = resp.config;
+    st.stalled = resp.stalled;
+    return st;
 }
 
 std::vector<SensorEntry> Session::getSensorInfo(const Device& device) const {

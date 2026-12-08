@@ -1104,6 +1104,32 @@ enum vrtd_ret vrtd_clock_set_rate_round_down(
                                   VRTD_CLOCK_OP_SET_ROUND_DOWN, rate_hz_out);
 }
 
+enum vrtd_ret vrtd_region_op(
+    int fd,
+    uint32_t dev,
+    uint8_t op,
+    struct vrtd_resp_region_op *out
+)
+{
+    if (out == NULL) {
+        return VRTD_RET_BAD_LIB_CALL;
+    }
+    struct vrtd_req_region_op req = {
+        .dev_number = dev,
+        .op = op,
+    };
+    struct vrtd_resp_region_op resp = {0};
+    int ret = vrtd_raw_request(fd, VRTD_REQ_REGION_OP,
+                               &req, sizeof(req),
+                               &resp, sizeof(resp),
+                               NULL, NULL);
+    if (ret != VRTD_RET_OK) {
+        return ret;
+    }
+    *out = resp;
+    return VRTD_RET_OK;
+}
+
 enum vrtd_ret vrtd_open_bar_file(
     int fd,
     uint32_t dev,

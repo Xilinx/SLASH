@@ -688,6 +688,23 @@ enum vrtd_ret vrtd_clock_set_rate_round_down(
     uint32_t *rate_hz_out
 );
 
+/**
+ * @brief Query the user region's HBM strip state, or reset the user region.
+ *
+ * @param fd   Connected vrtd socket file descriptor.
+ * @param dev  Device index (0-based).
+ * @param op   One of vrtd_region_op.
+ * @param out  Output: the strip's registers after the operation (all zero without a strip).
+ *
+ * @return #VRTD_RET_OK on success; otherwise a #vrtd_ret error code.
+ * @pre @p out must not be NULL.
+ */
+enum vrtd_ret vrtd_region_op(
+    int fd,
+    uint32_t dev,
+    uint8_t op,
+    struct vrtd_resp_region_op *out
+);
 
 struct vrtd_buffer {
     int sock_fd;
