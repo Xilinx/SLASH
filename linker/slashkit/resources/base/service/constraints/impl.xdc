@@ -131,3 +131,9 @@ set_property LOC DPLL_X0Y18 [get_cells -hierarchical -filter {NAME =~ top_i/stat
 create_pblock pblock_clk_rst
 resize_pblock [get_pblocks pblock_clk_rst] -add {SLICE_X164Y0:SLICE_X379Y91}
 add_cells_to_pblock [get_pblocks pblock_clk_rst] [get_cells -quiet -hierarchical -filter {(NAME =~ top_i/static_region/clk_rst_shell/clk_wizard_*/* || NAME =~ top_i/static_region/clk_rst_shell/smartconnect_0/* || NAME =~ top_i/static_region/clk_rst_shell/build_id_gpio/*) && IS_PRIMITIVE && (REF_NAME =~ LUT* || REF_NAME =~ FD* || REF_NAME =~ CARRY* || REF_NAME =~ RAM* || REF_NAME =~ SRL* || REF_NAME =~ MUXF* || REF_NAME =~ LOOKAHEAD*)}]
+# The HBM strip's control registers (u_ctrl) sit next to the SmartConnect that drives them, not in
+# the strip's band at the top of SLR2. Their AXI4-Lite read data otherwise crosses two SLRs within
+# one 100 MHz cycle: q14 (2026-12-09) missed by 1.085 ns with 9.5 ns of route, svc6 met by 21 ps.
+# Every other u_ctrl signal goes to or comes from the strip through xpm_cdc synchronisers, so the
+# distance to the band is untimed.
+add_cells_to_pblock [get_pblocks pblock_clk_rst] [get_cells -quiet top_i/static_region/hbm_strip/inst/u_ctrl]
