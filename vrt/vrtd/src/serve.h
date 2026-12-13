@@ -46,6 +46,7 @@
 #include <vrtd/wire.h>
 #include <systemd/sd-event.h>
 
+#include "access.h"
 #include "array.h"
 
 struct device;
@@ -110,6 +111,10 @@ struct client {
 
     /** @brief Systemd event source registration for this client's socket I/O. */
     sd_event_source *event_source;
+    /** @brief Boards attached via access nodes. */
+    struct access_list access;
+    /** @brief Set by the first non-attach request; no attaches after it. */
+    bool access_frozen;
 };
 
 /**
@@ -192,5 +197,19 @@ int on_client_io(sd_event_source *s, int fd, uint32_t revents, void *user);
  * @return 0 on success, or a negative errno on error.
  */
 int on_event_deferred_work(sd_event_source *s, uint64_t usec, void *user);
+
+/**
+ * @brief Runs before every request handler.
+ *
+ * Freezes the attached-board list on the first non-attach request. With
+ * `require-access-node`, rewrites a device request's leading dev_number from
+ * connection-local to the board's current index in state->devices, which auth
+ * and the handler use; an unattached or absent board, or an unclassified
+ * opcode, gets an error. Not static, for unit tests.
+ *
+ * @return VRTD_RET_OK to dispatch, otherwise the response code to send.
+ */
+uint16_t client_access_gate(struct client *client,
+                            struct vrtd_req_header *req_header);
 
 #endif // VRTD_SERVE_H

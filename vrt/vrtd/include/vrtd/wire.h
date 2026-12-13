@@ -121,6 +121,8 @@ enum vrtd_opcode {
 
     /** Set vrtd's in-memory shell/JTAG state for a device. */
     VRTD_REQ_SET_SHELL_STATE,
+    /** Pass a board access node fd (SCM_RIGHTS). Only before any other request. */
+    VRTD_REQ_ATTACH_ACCESS,
 };
 
 /**
@@ -196,6 +198,15 @@ struct vrtd_resp_get_num_devices {
     uint32_t num_devices; ///< Number of SLASH devices known to the server. They are identified by numbers in the range [0, n).
 } __attribute__((packed));
 
+
+/** @note Must be set to zero by clients; servers must ignore its value. */
+struct vrtd_req_attach_access {
+    uint8_t zero;
+} __attribute__((packed));
+
+struct vrtd_resp_attach_access {
+    uint32_t num_attached; ///< Boards attached to this connection so far.
+} __attribute__((packed));
 
 struct vrtd_req_get_device_info {
     uint32_t dev_number; ///< The device for which to get info. An index in the range [0, n).

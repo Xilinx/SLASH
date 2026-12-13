@@ -22,3 +22,6 @@ KERNEL=="slash",           MODE="0600", OWNER="vrtd", GROUP="vrtd"
 KERNEL=="slash_hotplug",   MODE="0600", OWNER="vrtd", GROUP="vrtd"
 KERNEL=="slash_ctl*",      MODE="0600", OWNER="vrtd", GROUP="vrtd"
 KERNEL=="slash_qdma_ctl*", MODE="0600", OWNER="vrtd", GROUP="vrtd"
+# Access nodes are inert: device cgroups or permissions decide who opens them.
+# TAG systemd so units can order after them.
+KERNEL=="slash_access_*",  MODE="0666", TAG+="systemd"

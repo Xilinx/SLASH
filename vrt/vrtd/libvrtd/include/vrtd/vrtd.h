@@ -80,6 +80,21 @@ enum vrtd_mm_channel {
  */
 int vrtd_connect(const char *path);
 
+#define VRTD_ACCESS_NODE_DIR "/dev/slash/access"
+
+/**
+ * @brief Pass a board access node to vrtd for this connection.
+ *
+ * vrtd_connect() already does this for every node the caller can open. Must
+ * precede any other request on the connection.
+ *
+ * @param fd           Connection socket (from vrtd_connect()).
+ * @param node_fd      An open (not O_PATH) fd of an access node.
+ * @param num_attached If non-NULL, receives the number of boards attached so far.
+ * @return VRTD_RET_OK, or an error code.
+ */
+enum vrtd_ret vrtd_attach_access(int fd, int node_fd, uint32_t *num_attached);
+
 
 /**
  * @brief Send a raw vrtd protocol request and receive the response.

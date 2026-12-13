@@ -52,6 +52,7 @@
 #include <assert.h>
 #include <sys/mman.h>
 #include <fcntl.h>
+#include <glob.h>
 
 #include <vrtd/vrtd.h>
 
@@ -161,6 +162,8 @@ static enum vrtd_ret vrtd_recv_response(
     return ret;
 }
 
+static void vrtd_attach_access_nodes(int fd);
+
 int vrtd_connect(const char *path)
 {
     if (path == NULL) {
@@ -188,7 +191,54 @@ int vrtd_connect(const char *path)
         return -1;
     }
 
+    vrtd_attach_access_nodes(fd);
+
     return fd;
+}
+
+enum vrtd_ret vrtd_attach_access(int fd, int node_fd, uint32_t *num_attached)
+{
+    if (node_fd < 0) {
+        return VRTD_RET_BAD_LIB_CALL;
+    }
+
+    struct vrtd_req_attach_access req = {0};
+    struct vrtd_resp_attach_access resp = {0};
+    enum vrtd_ret ret = vrtd_raw_request(fd, VRTD_REQ_ATTACH_ACCESS,
+                                         &req, sizeof(req),
+                                         &resp, sizeof(resp),
+                                         NULL, &node_fd);
+    if (ret == VRTD_RET_OK && num_attached != NULL) {
+        *num_attached = resp.num_attached;
+    }
+    return ret;
+}
+
+/*
+ * Nodes the caller may not open are skipped. Errors are not fatal: an older
+ * vrtd answers BAD_REQUEST, and without require-access-node the list is unused.
+ */
+static void vrtd_attach_access_nodes(int fd)
+{
+    glob_t g;
+
+    if (glob(VRTD_ACCESS_NODE_DIR "/*", 0, NULL, &g) != 0) {
+        return;
+    }
+
+    for (size_t i = 0; i < g.gl_pathc; ++i) {
+        int node_fd = open(g.gl_pathv[i], O_RDONLY | O_CLOEXEC | O_NOCTTY);
+        if (node_fd == -1) {
+            continue;
+        }
+        enum vrtd_ret ret = vrtd_attach_access(fd, node_fd, NULL);
+        close(node_fd);
+        if (ret == VRTD_RET_BAD_CONN || ret == VRTD_RET_BAD_REQUEST) {
+            break;
+        }
+    }
+
+    globfree(&g);
 }
 
 /**

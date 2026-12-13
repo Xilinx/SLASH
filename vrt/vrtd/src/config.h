@@ -244,6 +244,8 @@ struct config {
 
     /** @brief If true, use mock devices instead of real hardware (for testing). */
     bool mock_device;
+    /** @brief Serve a connection only the boards whose access node it passed (access.h). */
+    bool require_access_node;
 };
 
 /**

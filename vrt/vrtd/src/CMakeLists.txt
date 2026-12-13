@@ -22,6 +22,7 @@
 # Used by both the vrtd executable and the unit test targets.
 add_library(vrtd_core STATIC
   ${CMAKE_CURRENT_SOURCE_DIR}/accept.c
+  ${CMAKE_CURRENT_SOURCE_DIR}/access.c
   ${CMAKE_CURRENT_SOURCE_DIR}/allocator.c
   ${CMAKE_CURRENT_SOURCE_DIR}/auth.c
   ${CMAKE_CURRENT_SOURCE_DIR}/buffer.c

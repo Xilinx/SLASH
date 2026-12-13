@@ -157,6 +157,13 @@ static int client_update_wanted_epoll_events(struct client *client, sd_event_sou
 static int client_handle_in(struct client *client);
 static int client_handle_out(struct client *client);
 static int client_handle_request(struct client *client);
+static uint16_t client_handle_request_attach_access(
+    struct client *client,
+    const struct vrtd_req_attach_access *req_body,
+    uint16_t req_size,
+    struct vrtd_resp_attach_access *resp_body,
+    uint16_t *resp_size
+);
 static int client_finalize_pending_design_write(struct client *client);
 static bool any_design_write_active(struct vrtd *state);
 static bool client_request_is_cfgmem_status(struct client *client);
@@ -330,6 +337,7 @@ static const char *vrtd_opcode_to_string(uint16_t opcode)
 {
     switch (opcode) {
     case VRTD_REQ_GET_NUM_DEVICES:   return "GET_NUM_DEVICES";
+    case VRTD_REQ_ATTACH_ACCESS:     return "ATTACH_ACCESS";
     case VRTD_REQ_GET_DEVICE_INFO:   return "GET_DEVICE_INFO";
     case VRTD_REQ_GET_DEVICE_BY_BDF: return "GET_DEVICE_BY_BDF";
     case VRTD_REQ_GET_BAR_INFO:      return "GET_BAR_INFO";
@@ -721,11 +729,13 @@ int on_client_io(sd_event_source *s, int fd, uint32_t revents, void *user)
      * it mutates the shared device list, so we must not run any other handler
      * that touches device state.  Leave the request queued (have_request stays
      * set, EPOLLIN disarmed); on_event_deferred_work() drains it once the
-     * operation completes.
+     * operation completes.  ATTACH_ACCESS touches only the connection, so it
+     * runs anyway and connecting does not stall.
      */
     if (client->have_request && !client->have_response &&
         (!client->state->async_device_op_in_progress ||
-         client_request_is_cfgmem_status(client))) {
+         client_request_is_cfgmem_status(client) ||
+         CLIENT_IN_HEADER(*client)->opcode == VRTD_REQ_ATTACH_ACCESS)) {
         ret = client_handle_request(client);
         PROPAGATE_ERROR_LOG(ret, LOG_ERR, "Failed to handle client request");
     }
@@ -1110,6 +1120,123 @@ retry:
     return 0;
 }
 
+/* ---- Board visibility (access nodes) ------------------------------------- */
+
+uint16_t client_access_gate(struct client *client,
+                            struct vrtd_req_header *req_header)
+{
+    if (req_header->opcode == VRTD_REQ_ATTACH_ACCESS) {
+        return VRTD_RET_OK;
+    }
+    client->access_frozen = true;
+
+    if (!client->state->config->require_access_node) {
+        return VRTD_RET_OK;
+    }
+
+    switch (access_opcode_classify(req_header->opcode)) {
+    case ACCESS_OPCODE_NO_DEVICE:
+        return VRTD_RET_OK;
+    case ACCESS_OPCODE_DEV_NUMBER:
+        break;
+    case ACCESS_OPCODE_UNKNOWN:
+    default:
+        LOG(LOG_NOTICE, "access: unclassified opcode %u refused uid=%u conn_id=%llu",
+            (unsigned int)req_header->opcode,
+            (unsigned int)client->uid, (unsigned long long)client->conn_id);
+        return VRTD_RET_BAD_REQUEST;
+    }
+
+    if (req_header->size < sizeof(uint32_t)) {
+        return VRTD_RET_BAD_REQUEST;
+    }
+
+    uint8_t *body = client->inb + sizeof(struct vrtd_req_header);
+
+    /* RESCAN ignores dev_number and must work while the board is off the
+     * bus, so is not translated; it still needs an attached board. */
+    if (req_header->opcode == VRTD_REQ_DEVICE_HOTPLUG_OP &&
+        req_header->size >= sizeof(struct vrtd_req_device_hotplug_op)) {
+        uint8_t op = ((const struct vrtd_req_device_hotplug_op *) body)->op;
+        if (op == VRTD_DEVICE_HOTPLUG_OP_RESCAN) {
+            return client->access.count > 0 ? VRTD_RET_OK : VRTD_RET_NOEXIST;
+        }
+    }
+    uint32_t local;
+    memcpy(&local, body, sizeof(local));
+
+    if (local >= client->access.count) {
+        LOG(LOG_NOTICE, "access: dev=%u not attached (count=%u) opcode=%s uid=%u conn_id=%llu",
+            (unsigned int)local, (unsigned int)client->access.count,
+            vrtd_opcode_to_string(req_header->opcode),
+            (unsigned int)client->uid, (unsigned long long)client->conn_id);
+        return VRTD_RET_NOEXIST;
+    }
+
+    const char *bdf = client->access.bdf[local];
+    for (size_t i = 0; i < client->state->devices.len; ++i) {
+        if (strcmp(client->state->devices.d[i]->pci_info.bdf, bdf) == 0) {
+            uint32_t global = (uint32_t) i;
+            memcpy(body, &global, sizeof(global));
+            return VRTD_RET_OK;
+        }
+    }
+
+    LOG(LOG_NOTICE, "access: board %s (dev=%u) not present opcode=%s uid=%u conn_id=%llu",
+        bdf, (unsigned int)local, vrtd_opcode_to_string(req_header->opcode),
+        (unsigned int)client->uid, (unsigned long long)client->conn_id);
+    return VRTD_RET_NOEXIST;
+}
+
+/**
+ * Accepted whether or not `require-access-node` is set, so clients need not
+ * know the daemon's configuration. The dispatcher closes the fd.
+ */
+static uint16_t client_handle_request_attach_access(
+    struct client *client,
+    const struct vrtd_req_attach_access *req_body,
+    uint16_t req_size,
+    struct vrtd_resp_attach_access *resp_body,
+    uint16_t *resp_size
+)
+{
+    (void) req_body;
+    *resp_size = 0;
+
+    if (req_size < sizeof(*req_body) || !client->have_in_fd) {
+        LOG(LOG_WARNING, "attach_access: malformed request uid=%u conn_id=%llu",
+            (unsigned int)client->uid, (unsigned long long)client->conn_id);
+        return VRTD_RET_BAD_REQUEST;
+    }
+
+    if (client->access_frozen) {
+        LOG(LOG_WARNING, "attach_access: rejected after first device request uid=%u conn_id=%llu",
+            (unsigned int)client->uid, (unsigned long long)client->conn_id);
+        return VRTD_RET_BAD_REQUEST;
+    }
+
+    char bdf[VRTD_PCI_BDF_LEN];
+    if (access_bdf_from_fd(client->in_fd, "/sys", bdf) != 0) {
+        LOG(LOG_WARNING, "attach_access: fd is not an access node (%s) uid=%u conn_id=%llu",
+            strerror(errno), (unsigned int)client->uid,
+            (unsigned long long)client->conn_id);
+        return VRTD_RET_AUTH_ERROR;
+    }
+
+    if (access_list_add(&client->access, bdf) != 0) {
+        LOG(LOG_WARNING, "attach_access: too many boards uid=%u conn_id=%llu",
+            (unsigned int)client->uid, (unsigned long long)client->conn_id);
+        return VRTD_RET_INVALID_ARGUMENT;
+    }
+
+    LOG(LOG_DEBUG, "attach_access: board %s uid=%u conn_id=%llu",
+        bdf, (unsigned int)client->uid, (unsigned long long)client->conn_id);
+
+    resp_body->num_attached = client->access.count;
+    *resp_size = sizeof(*resp_body);
+    return VRTD_RET_OK;
+}
+
 /* ---- Request dispatch (opcode switch) ----------------------------------- */
 
 /**
@@ -1160,7 +1287,21 @@ static int client_handle_request(struct client *client)
     // Separate variable for allignment reasons
     uint16_t size = 0;
 
-    switch (req_header->opcode) {
+    uint16_t gate = client_access_gate(client, req_header);
+
+    if (gate != VRTD_RET_OK) {
+        resp_header->ret = gate;
+    } else switch (req_header->opcode) {
+    case VRTD_REQ_ATTACH_ACCESS:
+        resp_header->ret =
+            client_handle_request_attach_access(
+                client,
+                CLIENT_IN_BODY(*client, vrtd_req_attach_access),
+                req_header->size,
+                CLIENT_OUT_BODY(*client, vrtd_resp_attach_access),
+                &size
+            );
+        break;
     case VRTD_REQ_GET_NUM_DEVICES:
         resp_header->ret =
             client_handle_request_get_num_devices(
@@ -1748,7 +1889,11 @@ static uint16_t client_handle_request_get_num_devices(
         return VRTD_RET_BAD_REQUEST;
     }
 
-    resp_body->num_devices = client->state->devices.len;
+    if (client->state->config->require_access_node) {
+        resp_body->num_devices = client->access.count;
+    } else {
+        resp_body->num_devices = client->state->devices.len;
+    }
 
     *resp_size = sizeof(*resp_body);
 
@@ -3501,6 +3646,18 @@ static uint16_t client_handle_request_get_device_by_bdf(
         struct device *d = client->state->devices.d[i];
 
         if (strcmp(d->pci_info.bdf, bdf) == 0) {
+            if (client->state->config->require_access_node) {
+                int local = access_list_index_of(&client->access, bdf);
+                if (local < 0) {
+                    LOG(LOG_NOTICE, "get_device_by_bdf: bdf=%s not attached uid=%u conn_id=%llu",
+                        bdf, (unsigned int)client->uid,
+                        (unsigned long long)client->conn_id);
+                    return VRTD_RET_NOEXIST;
+                }
+                resp_body->dev_number = (uint32_t) local;
+                *resp_size = sizeof(*resp_body);
+                return VRTD_RET_OK;
+            }
             resp_body->dev_number = (uint32_t) i;
             *resp_size = sizeof(*resp_body);
             LOG(LOG_DEBUG, "get_device_by_bdf: bdf=%s -> dev=%u uid=%u conn_id=%llu",
