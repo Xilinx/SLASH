@@ -38,6 +38,11 @@
 #include <vector>
 
 #include <vrtd/session.hpp>
+#include <vrtd/vrtd.h>
+
+#include <cerrno>
+#include <fcntl.h>
+#include <unistd.h>
 
 #include "shell_build_id.hpp"
 #include "utils.hpp"
@@ -182,6 +187,17 @@ static PfStatus checkPf(const std::string& bdf, int pfNumber,
     }
 
     return {.pfNumber = pfNumber, .bdf = bdf, .ok = true};
+}
+
+/// A missing node (older driver) is not a denial.
+static bool boardDeniedByAccessNode(const std::string& bdfBase) {
+    const std::string path = std::string(VRTD_ACCESS_NODE_DIR) + "/" + bdfBase;
+    int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOCTTY);
+    if (fd >= 0) {
+        ::close(fd);
+        return false;
+    }
+    return errno == EPERM || errno == EACCES;
 }
 
 // ---------------------------------------------------------------------------
@@ -464,7 +480,9 @@ static std::vector<V80Board> discoverBoards(bool longPrinting, bool sensors) {
                            PF1_EXPECTED_DRIVER),
             .pf2 = checkPf(pf2Bdf, 2, {SLASH_PF2_DEVICE_ID, SLASH_PF2_DEVICE_ID_LEGACY},
                            PF2_EXPECTED_DRIVER),
-            .vrtd = checkVrtd(base),
+            .vrtd = boardDeniedByAccessNode(base)
+                        ? VrtdStatus{.ok = false, .reason = "no access"}
+                        : checkVrtd(base),
             .longPrinting = longPrinting,
         };
 
