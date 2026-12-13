@@ -39,6 +39,8 @@
  * @slot:       PCI device number shared by PF1 and PF2.
  * @number:     Stable card number used in the character-device minors.
  * @active_pfs: Function bits currently bound to a SLASH PCI driver.
+ * @access_cdev: Access node (see slash_config.h).
+ * @access_dev: Its device, or NULL if creation failed.
  */
 struct slash_board_slot {
     struct list_head node;
@@ -47,6 +49,14 @@ struct slash_board_slot {
     unsigned int slot;
     unsigned int number;
     unsigned long active_pfs;
+    struct cdev access_cdev;
+    struct device *access_dev;
+};
+
+/* .owner pins the module while a node is open, so its slot cannot be freed. */
+static const struct file_operations slash_access_fops = {
+    .owner = THIS_MODULE,
+    .open = nonseekable_open,
 };
 
 static dev_t slash_chrdev_base;
@@ -64,6 +74,17 @@ static char *slash_chrdev_devnode(struct device *device, umode_t *mode)
 {
     unsigned int minor = MINOR(device->devt);
     unsigned int card;
+
+    if (minor >= SLASH_ACCESS_MINOR_BASE) {
+        const struct slash_board_slot *entry = dev_get_drvdata(device);
+
+        if (!entry)
+            return NULL;
+        if (mode)
+            *mode = SLASH_ACCESS_MODE;
+        return kasprintf(GFP_KERNEL, SLASH_ACCESS_NODENAME_FMT,
+                         entry->domain, entry->bus, entry->slot);
+    }
 
     if (mode)
         *mode = SLASH_CHRDEV_MODE;
@@ -102,17 +123,20 @@ void slash_chrdev_exit(void)
     struct slash_board_slot *entry;
     struct slash_board_slot *tmp;
 
-    class_destroy(slash_chrdev_class);
-    slash_chrdev_class = NULL;
-    unregister_chrdev_region(slash_chrdev_base, SLASH_CHRDEV_MINORS);
-
+    /* Access nodes belong to the class, so they go first. */
     mutex_lock(&slash_board_slots_lock);
     list_for_each_entry_safe(entry, tmp, &slash_board_slots, node) {
+        if (entry->access_dev)
+            slash_chrdev_del(&entry->access_cdev, entry->access_dev);
         list_del(&entry->node);
         kfree(entry);
     }
     slash_board_slot_count = 0;
     mutex_unlock(&slash_board_slots_lock);
+
+    class_destroy(slash_chrdev_class);
+    slash_chrdev_class = NULL;
+    unregister_chrdev_region(slash_chrdev_base, SLASH_CHRDEV_MINORS);
 }
 
 struct device *slash_chrdev_add(struct cdev *cdev,
@@ -145,6 +169,29 @@ void slash_chrdev_del(struct cdev *cdev, struct device *device)
 {
     device_destroy(slash_chrdev_class, device->devt);
     cdev_del(cdev);
+}
+
+/*
+ * Caller holds slash_board_slots_lock. A failure does not fail the probe:
+ * without the node no process can be granted the board, so it fails closed.
+ */
+static void slash_chrdev_access_create(struct slash_board_slot *entry)
+{
+    char name[32];
+    struct device *device;
+
+    snprintf(name, sizeof(name), SLASH_ACCESS_NAME_FMT,
+             entry->domain, entry->bus, entry->slot);
+    /* No cdev parent: the slot outlives any open file (see slash_access_fops). */
+    device = slash_chrdev_add(&entry->access_cdev, &slash_access_fops,
+                              SLASH_ACCESS_MINOR(entry->number), NULL, entry,
+                              name);
+    if (IS_ERR(device)) {
+        pr_err("cannot create access node %s: %ld\n", name, PTR_ERR(device));
+        entry->access_dev = NULL;
+        return;
+    }
+    entry->access_dev = device;
 }
 
 int slash_chrdev_board_get(struct pci_dev *pdev)
@@ -191,6 +238,7 @@ int slash_chrdev_board_get(struct pci_dev *pdev)
     entry->number = slash_board_slot_count++;
     entry->active_pfs = BIT(function);
     list_add_tail(&entry->node, &slash_board_slots);
+    slash_chrdev_access_create(entry);
 
     number = entry->number;
     mutex_unlock(&slash_board_slots_lock);
