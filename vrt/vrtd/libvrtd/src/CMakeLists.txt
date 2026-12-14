@@ -35,7 +35,12 @@ target_include_directories(libvrtd
 )
 
 # CMake prepends lib for libraries so libvrtd would be output as liblibvrtd otherwise
-set_target_properties(libvrtd PROPERTIES OUTPUT_NAME vrtd VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
+set_target_properties(libvrtd PROPERTIES
+  OUTPUT_NAME vrtd
+  POSITION_INDEPENDENT_CODE ON
+  VERSION ${PROJECT_VERSION}
+  SOVERSION ${PROJECT_VERSION_MAJOR}
+)
 
 target_link_libraries(libvrtd
   PUBLIC
