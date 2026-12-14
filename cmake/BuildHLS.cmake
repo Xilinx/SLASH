@@ -68,6 +68,15 @@ function(build_hls)
   set(_cfg_local "${_build_dir}/${_stem}.cfg")
   file(MAKE_DIRECTORY "${_build_dir}")
 
+  # Headers next to the kernel source (e.g. one shared by several kernels) go
+  # into the build directory too, since v++ compiles the copy of the source.
+  get_filename_component(_src_dir "${_cpp}" DIRECTORY)
+  file(GLOB _headers CONFIGURE_DEPENDS "${_src_dir}/*.h" "${_src_dir}/*.hpp")
+  set(_copy_headers "")
+  foreach(_h IN LISTS _headers)
+    list(APPEND _copy_headers COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_h}" "${_build_dir}/")
+  endforeach()
+
   separate_arguments(_launcher UNIX_COMMAND "${SLASH_TOOL_LAUNCHER}")
 
   if(_launcher)
@@ -100,11 +109,12 @@ function(build_hls)
     OUTPUT "${_component_xml}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${_build_dir}"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_cpp}" "${_build_dir}/${_stem}.cpp"
+    ${_copy_headers}
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_cfg}" "${_cfg_local}"
     COMMAND ${_prefix} "${_vpp}" -c --mode hls --config "${_cfg_local}" --work_dir .
     COMMAND ${_prefix} "${_vitis_run}" --mode hls --package --config "${_cfg_local}" --work_dir .
     WORKING_DIRECTORY "${_build_dir}"
-    DEPENDS "${_cpp}" "${_cfg}"
+    DEPENDS "${_cpp}" "${_cfg}" ${_headers}
     COMMENT "HLS build: ${_stem}"
     VERBATIM
   )
