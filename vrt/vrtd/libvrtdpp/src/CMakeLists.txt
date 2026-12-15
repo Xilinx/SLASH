@@ -51,6 +51,7 @@ set_target_properties(libvrtdpp PROPERTIES
   CXX_STANDARD 20
   CXX_STANDARD_REQUIRED YES
   CXX_EXTENSIONS YES
+  POSITION_INDEPENDENT_CODE ON
 )
 
 target_link_libraries(libvrtdpp PUBLIC libvrtd)
