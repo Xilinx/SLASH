@@ -51,13 +51,13 @@ BAR Summary
      - ``0x50C2``
      - ``slash_ctl``
      - BAR0
-     - 128 MB, AXI Bridge Master
+     - 128 MB, prefetchable, AXI Bridge Master
      - ``0x0000_0202_0000_0000``
    * - PF2
      - ``0x50C2``
      - ``slash_ctl``
      - BAR2
-     - 128 MB, AXI Bridge Master
+     - 128 MB, prefetchable, AXI Bridge Master
      - ``0x0000_0203_0000_0000``
    * - PF2
      - ``0x50C2``
