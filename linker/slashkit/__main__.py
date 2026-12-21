@@ -24,6 +24,7 @@ import logging
 import os
 import threading
 import time
+from pathlib import Path
 
 from slashkit.emit.hw.tcl_gen import generate_tcl
 from slashkit.emit.hw.project_gen import (
@@ -39,6 +40,10 @@ from slashkit.emit.sim.project_gen import create_sim_project, build_sim_project
 from slashkit.emit.emu.project_gen import build_emu_project, package_emu_artifacts
 
 from slashkit.emit.metadata.prog_image import build_vbin
+from slashkit.emit.metadata.dataflow import (
+    export_dataflow_graph,
+    write_dataflow_graph,
+)
 from slashkit.emit.metadata.timing_freq import (
     apply_boundary_clock_cap,
     apply_timing_frequency_cap,
@@ -139,6 +144,12 @@ def link(config: LinkerConfiguration) -> None:
     else:
         generate_tcl(config)
 
+    # The graph needs only the parsed configuration and the system map that
+    # was just rendered (for the kernel base addresses); no tool has run yet.
+    write_dataflow_graph(config.configuration, config.kernel_instances,
+                         config.build_dir, clock_hz=config.clock_hz,
+                         system_map=config.build_dir / "system_map.xml")
+
     if config.platform == Platform.SIMULATION:
         create_sim_project(config)
         build_sim_project(config)
@@ -213,6 +224,13 @@ def static_shell_path(args) -> None:
         print(path.resolve())
 
 
+def export_graph(args) -> None:
+    out = export_dataflow_graph(
+        args.config, args.out, kernel_files=args.kernels, fmt=args.format,
+        clock_hz=args.clock_hz)
+    print(out.resolve())
+
+
 MAIN_HELP_EPILOG = """
 Typical Workflow:
   Most users will use the 'link' subcommand to link kernel IP cores into
@@ -221,6 +239,11 @@ Typical Workflow:
   The 'install' subcommand is only used during the installation of the linker.
   It prepares an static shell definition, which is later used by the 'link'
   subcommand to create hardware images.
+
+  The 'graph' subcommand writes the dataflow graph of a configuration (kernel
+  instances, streams, network ports and memories) as JSON, Graphviz DOT or
+  an HTML block view, without running Vivado. 'link' writes the same graph
+  to dataflow.json, dataflow.dot and dataflow.html in its build directory.
 """
 
 
@@ -254,6 +277,28 @@ def main():
         help="Shell type to resolve (default: service)")
     static_shell_path_parser.set_defaults(
         config_class=None, operation=static_shell_path)
+
+    graph_parser = sub_parsers.add_parser(
+        "graph",
+        help="Write the dataflow graph of a configuration as JSON, DOT or "
+        "an HTML block view")
+    graph_parser.add_argument(
+        "-c", "--config", required=True, type=Path,
+        help="Path to the connectivity configuration file (e.g. config.cfg).")
+    graph_parser.add_argument(
+        "-k", "--kernels", type=Path, nargs="+", default=None,
+        help="Kernel component.xml files. Optional: they add port widths and "
+        "the default memory mappings.")
+    graph_parser.add_argument(
+        "-o", "--out", required=True, type=Path,
+        help="Output file; .json, .dot or .html selects the format.")
+    graph_parser.add_argument(
+        "--format", choices=("json", "dot", "html"), default=None,
+        help="Output format, when the file name does not say.")
+    graph_parser.add_argument(
+        "--clock-hz", type=int, default=None,
+        help="User clock to record, as 'link --clock-hz' would.")
+    graph_parser.set_defaults(config_class=None, operation=export_graph)
 
     args = ap.parse_args()
 

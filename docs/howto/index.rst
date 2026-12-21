@@ -16,6 +16,7 @@ Task-oriented recipes for common operations.
    set-clock-frequency
    floorplan-kernels
    chain-streaming-kernels
+   export-dataflow-graph
    use-dcmac
    benchmark-memory
    offload-builds-to-a-cluster

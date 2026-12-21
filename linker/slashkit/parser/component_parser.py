@@ -289,7 +289,8 @@ def parse_component_xml(path: str | Path) -> Kernel:
         if ptype in {BusType.CLOCK, BusType.RESET, BusType.INTERRUPT}:
             port_name = bus.physical_port_name() or busif_name
 
-        ports[port_name] = Port(name=port_name, ptype=ptype, width=width)
+        ports[port_name] = Port(name=port_name, ptype=ptype, width=width,
+                                mode="slave" if is_slave else "master")
 
     memory_maps = _parse_memory_maps(root)
 
