@@ -34,6 +34,7 @@
 #include <cerrno>
 #include <cstring>
 #include <fstream>
+#include <regex>
 #include <stdexcept>
 #include <system_error>
 
@@ -242,7 +243,7 @@ Vrtbin::Vrtbin(std::string vrtbinPath, const std::string& bdf) {
     }
 
     const std::filesystem::path metadataPath =
-        FilesystemCache::getCachePath() / ("metadata_" + sanitizeForPath(bdf));
+        FilesystemCache::getCachePath() / ("metadata_" + cacheKeyFromBdf(bdf));
     std::error_code metadataEc;
     std::filesystem::create_directories(metadataPath, metadataEc);
     if (metadataEc) {
@@ -250,7 +251,7 @@ Vrtbin::Vrtbin(std::string vrtbinPath, const std::string& bdf) {
     }
 
     this->tempExtractPath =
-        (FilesystemCache::getCachePath() / ("vrtbin_" + sanitizeForPath(bdf))).string();
+        (FilesystemCache::getCachePath() / ("vrtbin_" + cacheKeyFromBdf(bdf))).string();
     this->systemMapPath = (metadataPath / "system_map.xml").string();
 
     extract();
@@ -548,6 +549,21 @@ std::string Vrtbin::sanitizeForPath(const std::string& input) {
     return out.empty() ? std::string("default") : out;
 }
 
+std::string Vrtbin::cacheKeyFromBdf(const std::string& bdf) {
+    static const std::regex boardAddress(
+        R"(^(?:([0-9a-fA-F]{4}):)?([0-9a-fA-F]{2}:[0-9a-fA-F]{2})(?:\.[0-7])?$)"
+    );
+    std::smatch match;
+    if (!std::regex_match(bdf, match, boardAddress)) {
+        return sanitizeForPath(bdf);
+    }
+    const std::string domain = match[1].matched ? match[1].str() : "0000";
+    std::string board = domain + ":" + match[2].str();
+    std::transform(board.begin(), board.end(), board.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return sanitizeForPath(board);
+}
+
 std::string Vrtbin::getUtilizationReportPath() const { return utilizationReportPath; }
 
 std::filesystem::path Vrtbin::findExtractedFileByPrefix(const std::string& prefix,
@@ -569,11 +585,11 @@ std::filesystem::path Vrtbin::findExtractedFileByPrefix(const std::string& prefi
 }
 
 std::string Vrtbin::getSystemMapPathFromBdf(const std::string& bdf) {
-    return (FilesystemCache::getCachePath() / ("metadata_" + sanitizeForPath(bdf)) / "system_map.xml").string();
+    return (FilesystemCache::getCachePath() / ("metadata_" + cacheKeyFromBdf(bdf)) / "system_map.xml").string();
 }
 
 std::string Vrtbin::getUtilizationReportPathFromBdf(const std::string& bdf) {
-    return (FilesystemCache::getCachePath() / ("metadata_" + sanitizeForPath(bdf)) /
+    return (FilesystemCache::getCachePath() / ("metadata_" + cacheKeyFromBdf(bdf)) /
             "report_utilization.xml")
         .string();
 }

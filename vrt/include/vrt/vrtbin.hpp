@@ -65,6 +65,7 @@ class Vrtbin {
     std::filesystem::path findExtractedFileByPrefix(const std::string& prefix,
                                                     const std::string& extension) const;
     static std::string sanitizeForPath(const std::string& input);
+    static std::string cacheKeyFromBdf(const std::string& bdf);
 
    public:
     /**

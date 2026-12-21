@@ -43,13 +43,13 @@ class VrtbinHelperTest : public ::testing::Test {
 
 TEST_F(VrtbinHelperTest, GetSystemMapPathFromBdf) {
     auto path = vrt::Vrtbin::getSystemMapPathFromBdf("0000:01:00.0");
-    EXPECT_NE(path.find("metadata_0000_01_00_0"), std::string::npos);
+    EXPECT_NE(path.find("metadata_0000_01_00"), std::string::npos);
     EXPECT_NE(path.find("system_map.xml"), std::string::npos);
 }
 
 TEST_F(VrtbinHelperTest, GetUtilizationReportPathFromBdf) {
     auto path = vrt::Vrtbin::getUtilizationReportPathFromBdf("0000:01:00.0");
-    EXPECT_NE(path.find("metadata_0000_01_00_0"), std::string::npos);
+    EXPECT_NE(path.find("metadata_0000_01_00"), std::string::npos);
     EXPECT_NE(path.find("report_utilization.xml"), std::string::npos);
 }
 
@@ -60,7 +60,7 @@ TEST_F(VrtbinHelperTest, SanitizeAlnum) {
 
 TEST_F(VrtbinHelperTest, SanitizeSpecialChars) {
     auto path = vrt::Vrtbin::getSystemMapPathFromBdf("0000:01:00.0");
-    EXPECT_NE(path.find("metadata_0000_01_00_0"), std::string::npos);
+    EXPECT_NE(path.find("metadata_0000_01_00"), std::string::npos);
     EXPECT_EQ(path.find(":"), std::string::npos);
 }
 
