@@ -101,7 +101,8 @@ def test_noc_links_and_tready_ties():
         ("qsfp_2_n_3/M_AXIS_0", "dummy_noc_m_6/S00_AXIS"),
     }
     assert ctx["sl_noc_tready_tie_slots"] == [1, 3, 5, 7]
-    assert build_service_noc_axis_ctx(_net(0, 2))["sl_noc_tready_tie_slots"] == [1, 2, 3, 5, 6, 7]
+    assert build_service_noc_axis_ctx(_net(0, 2))["sl_noc_tready_tie_slots"] == [
+        1, 2, 3, 5, 6, 7]
 
 
 def test_one_axilite_target_per_dcmac():

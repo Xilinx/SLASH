@@ -107,7 +107,8 @@ class EthPort:
     dcmac: int        # 0 or 1
     hier: str         # Versal-DCMAC hierarchy in the service layer
     dual: bool        # its DCMAC runs both ports
-    side: int         # 0: port 0 (S/M_AXIS_0, qsfp_gt0); 1: port 2 (S/M_AXIS_1, qsfp_gt1)
+    # 0: port 0 (S/M_AXIS_0, qsfp_gt0); 1: port 2 (S/M_AXIS_1, qsfp_gt1)
+    side: int
     quad: str         # GT quad site of the cage
     noc_slot: int     # NoC stream pair (dummy_noc_<n>, dummy_noc_m_<n>)
 
