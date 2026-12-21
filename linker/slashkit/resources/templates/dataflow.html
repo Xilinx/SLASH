@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<!--
+  The MIT License (MIT)
+  Copyright (c) 2026 Advanced Micro Devices, Inc. All rights reserved.
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+  and associated documentation files (the "Software"), to deal in the Software without restriction,
+  including without limitation the rights to use, copy, modify, merge, publish, distribute,
+  sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or
+  substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+  NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+  NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+  DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+  Block view of a SLASH design, written by slashkit. The layout is computed
+  in the browser by elkjs (Eclipse Layout Kernel), loaded from a CDN.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ title }}</title>
+<style>
+  html, body { margin: 0; height: 100%; font-family: Helvetica, Arial, sans-serif; }
+  body { display: flex; flex-direction: column; background: #ffffff; color: #222222; }
+  header { display: flex; align-items: center; gap: 16px; padding: 6px 12px;
+           border-bottom: 1px solid #cccccc; font-size: 13px; }
+  header h1 { font-size: 14px; margin: 0; font-weight: bold; }
+  header .legend { display: flex; gap: 12px; font-size: 12px; color: #444444; }
+  header .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  header .legend i { display: inline-block; width: 18px; height: 0; border-top-style: solid; }
+  header button { font-size: 12px; }
+  header .spacer { flex: 1; }
+  #canvas { flex: 1; overflow: hidden; cursor: grab; }
+  #canvas.dragging { cursor: grabbing; }
+  #canvas svg { width: 100%; height: 100%; display: block; }
+  #message { padding: 24px; font-size: 14px; }
+  .block rect.body { stroke-width: 1.2; }
+  .block text.title { font-size: 12px; font-weight: bold; }
+  .block text.sub { font-size: 10px; fill: #555555; }
+  .block text.port { font-size: 11px; }
+  .wire { fill: none; }
+  .wire:hover { stroke-width: 4 !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ title }}</h1>
+  <div class="legend">
+    <span><i style="border-color:#1f5fa8;border-top-width:3px"></i>stream</span>
+    <span><i style="border-color:#2e7d32;border-top-width:3px"></i>memory</span>
+    <span><i style="border-color:#7b4fa0;border-top-width:2px"></i>control</span>
+    <span><i style="border-color:#888888;border-top-width:1px"></i>clock</span>
+    <span><i style="border-color:#bbbbbb;border-top-width:1px;border-top-style:dashed"></i>reset</span>
+  </div>
+  <div class="spacer"></div>
+  <button id="fit">Fit</button>
+  <button id="save">Download SVG</button>
+</header>
+<div id="canvas"><div id="message">Laying out the design...</div></div>
+
+<script type="application/json" id="graph-data">{{ graph_json }}</script>
+<script type="application/json" id="view-data">{{ view_json }}</script>
+<script src="{{ elkjs_url }}" integrity="{{ elkjs_sri }}" crossorigin="anonymous"></script>
+<script>
+(function () {
+  "use strict";
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var view = JSON.parse(document.getElementById("view-data").textContent);
+  var canvas = document.getElementById("canvas");
+
+  var FILL = { kernel: "#dbe8f6", clock: "#eeeeee", reset: "#eeeeee",
+               control: "#eeeeee", network: "#fbe5cc", memory: "#e3f1e0",
+               host: "#f3e6f5", unknown: "#ffffff" };
+  var STROKE = { kernel: "#3b6ea5", network: "#b8742a", memory: "#4f8a46",
+                 host: "#8a4f96" };
+  var WIRE = { stream: ["#1f5fa8", 2.6, ""], memory: ["#2e7d32", 2.6, ""],
+               control: ["#7b4fa0", 1.8, ""], clock: ["#888888", 1, ""],
+               reset: ["#bbbbbb", 1, "4 3"] };
+  var BUS_PORTS = { axis: 1, axi4full: 1, axilite: 1 };
+
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(SVGNS, name);
+    for (var k in attrs) { e.setAttribute(k, attrs[k]); }
+    if (parent) { parent.appendChild(e); }
+    return e;
+  }
+
+  function text(parent, x, y, s, cls, anchor) {
+    var t = el("text", { x: x, y: y, "class": cls, "text-anchor": anchor || "start",
+                         "dominant-baseline": "middle" }, parent);
+    t.textContent = s;
+    return t;
+  }
+
+  function fail(msg) {
+    canvas.innerHTML = "";
+    var m = document.createElement("div");
+    m.id = "message";
+    m.textContent = msg;
+    canvas.appendChild(m);
+  }
+
+  function drawBlock(svg, node) {
+    var v = view.view.nodes[node.id];
+    var g = el("g", { "class": "block", transform: "translate(" + node.x + "," + node.y + ")" }, svg);
+    var tip = el("title", {}, g);
+    tip.textContent = v.title + " (" + v.sub + ")";
+    var rect = el("rect", { "class": "body", width: node.width, height: node.height, rx: 4,
+                            fill: FILL[v.kind] || "#ffffff",
+                            stroke: STROKE[v.kind] || "#777777" }, g);
+    if (v.kind === "unknown") { rect.setAttribute("stroke-dasharray", "5 3"); }
+    text(g, node.width / 2, 13, v.title, "title", "middle");
+    text(g, node.width / 2, 27, v.sub, "sub", "middle");
+    el("line", { x1: 0, x2: node.width, y1: 36, y2: 36, stroke: "#c8c8c8" }, g);
+    v.ports.forEach(function (p) {
+      var left = p.side === "left";
+      var x = left ? 0 : node.width;
+      var out = left ? -1 : 1;
+      if (BUS_PORTS[p.bus]) {
+        el("rect", { x: x - 4, y: p.y - 4, width: 8, height: 8,
+                     fill: "#ffffff", stroke: "#333333" }, g);
+        el("line", { x1: x - 2, x2: x + 2, y1: p.y, y2: p.y, stroke: "#333333" }, g);
+        el("line", { x1: x, x2: x, y1: p.y - 2, y2: p.y + 2, stroke: "#333333" }, g);
+      } else {
+        el("line", { x1: x, x2: x + 6 * out, y1: p.y, y2: p.y, stroke: "#333333" }, g);
+        if (p.bus === "clock" && left) {
+          el("path", { d: "M0," + (p.y - 4) + " L6," + p.y + " L0," + (p.y + 4),
+                       fill: "none", stroke: "#333333" }, g);
+        }
+      }
+      var label = text(g, left ? x + 10 : x - 10, p.y, p.name, "port", left ? "start" : "end");
+      var t = el("title", {}, label);
+      t.textContent = p.name + " (" + p.bus + (p.width ? ", " + p.width + " bits" : "") + ")";
+    });
+  }
+
+  function drawEdge(svg, edge) {
+    var v = view.view.edges[edge.id];
+    var style = WIRE[v.kind] || ["#444444", 1, ""];
+    (edge.sections || []).forEach(function (s) {
+      var pts = [s.startPoint].concat(s.bendPoints || [], [s.endPoint]);
+      var line = el("polyline", { "class": "wire",
+                                  points: pts.map(function (p) { return p.x + "," + p.y; }).join(" "),
+                                  stroke: style[0], "stroke-width": style[1] }, svg);
+      if (style[2]) { line.setAttribute("stroke-dasharray", style[2]); }
+      var t = el("title", {}, line);
+      t.textContent = v.tooltip;
+    });
+  }
+
+  function draw(layout) {
+    canvas.innerHTML = "";
+    var svg = el("svg", { xmlns: SVGNS }, canvas);
+    var world = el("g", {}, svg);
+    el("rect", { width: layout.width, height: layout.height, fill: "#ffffff" }, world);
+    (layout.children || []).forEach(function (n) { drawBlock(world, n); });
+    (layout.edges || []).forEach(function (e) { drawEdge(world, e); });
+
+    var box = { x: 0, y: 0, w: layout.width, h: layout.height };
+    function apply() { svg.setAttribute("viewBox", box.x + " " + box.y + " " + box.w + " " + box.h); }
+    function fit() {
+      // Whole design in view, never enlarged beyond 1:1.
+      var r = svg.getBoundingClientRect();
+      var scale = Math.max(layout.width / r.width, layout.height / r.height, 1);
+      var w = r.width * scale, h = r.height * scale;
+      box = { x: (layout.width - w) / 2, y: (layout.height - h) / 2, w: w, h: h };
+      apply();
+    }
+    fit();
+
+    svg.addEventListener("wheel", function (ev) {
+      ev.preventDefault();
+      var r = svg.getBoundingClientRect();
+      var scale = Math.min(box.w / r.width, box.h / r.height);
+      var px = box.x + (ev.clientX - r.left) * scale;
+      var py = box.y + (ev.clientY - r.top) * scale;
+      var f = ev.deltaY > 0 ? 1.15 : 1 / 1.15;
+      box = { x: px - (px - box.x) * f, y: py - (py - box.y) * f, w: box.w * f, h: box.h * f };
+      apply();
+    }, { passive: false });
+    var drag = null;
+    svg.addEventListener("mousedown", function (ev) {
+      drag = { x: ev.clientX, y: ev.clientY, box: box };
+      canvas.classList.add("dragging");
+    });
+    window.addEventListener("mousemove", function (ev) {
+      if (!drag) { return; }
+      var r = svg.getBoundingClientRect();
+      var scale = Math.max(drag.box.w / r.width, drag.box.h / r.height);
+      box = { x: drag.box.x - (ev.clientX - drag.x) * scale,
+              y: drag.box.y - (ev.clientY - drag.y) * scale, w: drag.box.w, h: drag.box.h };
+      apply();
+    });
+    window.addEventListener("mouseup", function () { drag = null; canvas.classList.remove("dragging"); });
+    document.getElementById("fit").onclick = fit;
+    document.getElementById("save").onclick = function () {
+      var copy = svg.cloneNode(true);
+      copy.setAttribute("viewBox", "0 0 " + layout.width + " " + layout.height);
+      copy.setAttribute("width", layout.width);
+      copy.setAttribute("height", layout.height);
+      var style = document.createElementNS(SVGNS, "style");
+      style.textContent = "text{font-family:Helvetica,Arial,sans-serif}" +
+        ".title{font-size:12px;font-weight:bold}.sub{font-size:10px;fill:#555}.port{font-size:11px}.wire{fill:none}";
+      copy.insertBefore(style, copy.firstChild);
+      var blob = new Blob([new XMLSerializer().serializeToString(copy)], { type: "image/svg+xml" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "dataflow.svg";
+      a.click();
+    };
+  }
+
+  if (typeof ELK === "undefined") {
+    fail("Could not load the layout library (elkjs) from {{ elkjs_url }}. " +
+         "The page needs internet access to draw the design; the graph itself is in dataflow.json.");
+    return;
+  }
+  new ELK().layout(view.elk).then(draw).catch(function (err) {
+    fail("Layout failed: " + err);
+  });
+})();
+</script>
+</body>
+</html>

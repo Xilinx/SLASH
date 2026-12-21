@@ -19,7 +19,7 @@
 # ##################################################################################################
 
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Optional
 
@@ -44,6 +44,9 @@ class Port:
     name: str
     ptype: BusType
     width: Optional[int] = None
+    # "master" or "slave", from the IP-XACT bus interface; None when unknown.
+    # Not part of equality, so ports compare as before.
+    mode: Optional[str] = field(default=None, compare=False)
 
     def __post_init__(self):
         if self.ptype in {BusType.CLOCK, BusType.RESET, BusType.INTERRUPT}:
