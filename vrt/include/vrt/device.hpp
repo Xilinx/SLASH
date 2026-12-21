@@ -48,6 +48,7 @@
 #include <vrt/parser/xml_parser.hpp>
 #include <vrt/qdma/qdma_connection.hpp>
 #include <vrt/qdma/qdma_intf.hpp>
+#include <vrt/utils/child_process.hpp>
 #include <vrt/utils/logger.hpp>
 #include <vrt/utils/platform.hpp>
 #include <vrt/utils/zmq_server.hpp>
@@ -113,8 +114,20 @@ class Device {
     std::vector<QdmaIntf*> qdmaIntfs;                           ///< Vector of QDMA interfaces for streaming
     std::shared_ptr<vrtd::Session> vrtdSession;                 ///< vrtd session for hardware access
     std::optional<vrtd::Device> vrtdDevice;                     ///< vrtd device handle (requires session)
-    std::thread runtimeThread;                                  ///< sw_emu/sim runtime launcher thread
+    std::shared_ptr<ChildProcess> runtimeProcess;               ///< vpp_emu/vpp_sim process
     bool cleanupDone = false;                                   ///< Guard to make cleanup idempotent
+
+    /**
+     * @brief Starts the emulation or simulation executable and waits until it serves zmqServer.
+     * @param execPath Path of vpp_emu or vpp_sim in the extracted vrtbin.
+     * @param kind "Emulation" or "Simulation", for messages.
+     */
+    void startRuntime(const std::string& execPath, const std::string& kind);
+    /**
+     * @brief Stops the emulation or simulation executable. Does not throw.
+     */
+    void stopRuntime() noexcept;
+
    public:
     QdmaIntf qdmaIntf;  ///< QDMA interface object
 

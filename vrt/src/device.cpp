@@ -36,7 +36,6 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
-#include <thread>
 #include <vrtd/bar.hpp>
 #include <vrtd/error.hpp>
 
@@ -91,33 +90,13 @@ std::string normalizeBdfLegacy(const std::string& bdf) {
     return result;
 }
 
-std::string shellQuote(const std::string& value) {
-    std::string quoted = "'";
-    for (char c : value) {
-        if (c == '\'') {
-            quoted += "'\\''";
-        } else {
-            quoted += c;
-        }
-    }
-    quoted += "'";
-    return quoted;
-}
+// Time the emulation or simulation executable gets to open its socket
+// (VRT_EMU_STARTUP_TIMEOUT_MS overrides it; 0 means no limit).
+constexpr std::chrono::milliseconds DefaultStartupTimeout(60000);
 
 std::string makeZmqURLFromBinaryDirCommand(const std::string& execPath) {
     std::filesystem::path path(execPath);
     return "ipc://" + (path.parent_path() / "zmq.socket").string();
-}
-
-std::string makeExecFromBinaryDirCommand(const std::string& execPath) {
-    const std::filesystem::path path(execPath);
-    const std::string dir = path.parent_path().string();
-    const std::string file = path.filename().string();
-    const std::string socket_path = makeZmqURLFromBinaryDirCommand(execPath);
-    if (dir.empty() || file.empty()) {
-        return shellQuote(execPath);
-    }
-    return "cd " + shellQuote(dir) + " && exec ./" + shellQuote(file) + " " + shellQuote(socket_path);
 }
 
 vrtd::ShellType toVrtdShellType(ShellType shellType) {
@@ -328,14 +307,7 @@ Device::Device(const std::string& bdf, const std::string& vrtbinPath, bool progr
         parseSystemMap();
         applyEmuManifestToKernels(this->vrtbin.getEmulationManifest(), kernels);
 
-        const std::string emuCommand = makeExecFromBinaryDirCommand(emulationExecPath);
-        runtimeThread = std::thread([emuCommand]() {
-            int rc = std::system(emuCommand.c_str());
-            if (rc != 0) {
-                utils::Logger::log(utils::LogLevel::WARN, __PRETTY_FUNCTION__,
-                    "Emulation process exited with code {}", rc);
-            }
-        });
+        startRuntime(emulationExecPath, "Emulation");
 
     } else {
         std::string simulationExecPath = this->vrtbin.getSimulationExec();
@@ -354,17 +326,7 @@ Device::Device(const std::string& bdf, const std::string& vrtbinPath, bool progr
             std::make_shared<ZmqServer>(makeZmqURLFromBinaryDirCommand(simulationExecPath));
         parseSystemMap();
 
-        const std::string simCommand = makeExecFromBinaryDirCommand(simulationExecPath);
-        runtimeThread = std::thread([simCommand]() {
-            int rc = std::system(simCommand.c_str());
-            if (rc != 0) {
-                utils::Logger::log(utils::LogLevel::WARN, __PRETTY_FUNCTION__,
-                    "Simulation process exited with code {}", rc);
-            }
-        });
-        Json::Value command;
-        command["command"] = "start";
-        zmqServer->sendCommand(command);
+        startRuntime(simulationExecPath, "Simulation");
     }
     if (platform == Platform::HARDWARE && vrtdDevice.has_value()) {
         for (auto& qdmaCon : qdmaConnections) {
@@ -422,13 +384,66 @@ void Device::cleanup() {
         }
         qdmaIntfs.clear();
     } else if (platform == Platform::EMULATION || platform == Platform::SIMULATION) {
-        Json::Value exit;
-        exit["command"] = "exit";
-        zmqServer->sendCommand(exit);
+        stopRuntime();
     }
-    if (runtimeThread.joinable()) {
-        runtimeThread.join();
+}
+
+void Device::startRuntime(const std::string& execPath, const std::string& kind) {
+    const std::filesystem::path path(execPath);
+    const std::string dir = path.parent_path().string();
+    const std::string argv0 = dir.empty() ? execPath : "./" + path.filename().string();
+    runtimeProcess = std::make_shared<ChildProcess>(
+        execPath, std::vector<std::string>{argv0, makeZmqURLFromBinaryDirCommand(execPath)}, dir);
+    zmqServer->setPeer(runtimeProcess);
+
+    const auto startupTimeout =
+        ZmqServer::timeoutFromEnv("VRT_EMU_STARTUP_TIMEOUT_MS", DefaultStartupTimeout);
+    try {
+        zmqServer->waitForPeer(startupTimeout);
+        if (platform == Platform::SIMULATION) {
+            Json::Value command;
+            command["command"] = "start";
+            zmqServer->sendCommand(command);
+        }
+    } catch (const std::exception& e) {
+        stopRuntime();
+        throw std::runtime_error(kind + " executable " + execPath + " did not start: " + e.what());
     }
+}
+
+void Device::stopRuntime() noexcept {
+    if (!runtimeProcess) {
+        return;
+    }
+    try {
+        // Ask the runtime to exit if it can still be asked; wait for it as long as for a reply
+        // (no limit if the reply timeout is 0). Otherwise end it at once.
+        std::chrono::milliseconds grace(0);
+        if (zmqServer && zmqServer->usable() && runtimeProcess->running()) {
+            try {
+                Json::Value exit;
+                exit["command"] = "exit";
+                zmqServer->sendCommand(exit);
+                grace = zmqServer->getReplyTimeout();
+                if (grace.count() == 0) {
+                    grace = std::chrono::hours(24 * 365);
+                }
+            } catch (const std::exception& e) {
+                utils::Logger::log(utils::LogLevel::WARN, __PRETTY_FUNCTION__,
+                                   "Could not ask {} to exit: {}", runtimeProcess->describe(),
+                                   e.what());
+            }
+        }
+        runtimeProcess->stop(grace);
+        if (!runtimeProcess->exitedCleanly()) {
+            utils::Logger::log(utils::LogLevel::WARN, __PRETTY_FUNCTION__, "{} {}",
+                               runtimeProcess->describe(),
+                               runtimeProcess->exitStatus().value_or("did not end"));
+        }
+    } catch (...) {
+        // cleanup() runs from the destructor and must not throw.
+    }
+    runtimeProcess.reset();
 }
 
 std::string Device::getBdf() { return bdf; }
