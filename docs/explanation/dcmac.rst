@@ -26,11 +26,11 @@ Correction), the KP4 code used by PAM4 (4-level Pulse Amplitude Modulation)
 signaling.
 
 The V80 exposes **four QSFP56** (Quad Small Form-factor Pluggable) cages, and
-SLASH uses two DCMAC instances. Each DCMAC instance can be bound to up to two
-QSFP56 cages; this dual-cage support is implemented but not yet hardware-tested.
-In the single-port configuration SLASH uses here, one instance drives one cage
-as a single 200 Gb/s Ethernet port, and example 06 exercises two of the four
-cages, one per instance.
+SLASH uses two DCMAC instances, each serving two cages. A DCMAC with one cage
+enabled runs a single 200 Gb/s port; with both cages enabled it runs two
+(dual mode), so all four cages can be 200 Gb/s Ethernet ports at once.
+Example 06 exercises two cages, one per instance, or all four with
+``config_4port.cfg``.
 
 Key hardware facts:
 
@@ -60,22 +60,19 @@ resets, and clocking.
         ┌─────────┬─────────┬─────────┬─────────┐
         │  QSFP0  │  QSFP1  │  QSFP2  │  QSFP3  │
         └────┬────┴────┬────┴────┬────┴────┬────┘──────► PCIe
-             │         ┊         │         ┊
-  ═══════════│═════════┊═════════│═════════┊══════════  Service region
-             │         ┊         │         ┊   ┊ = 2nd cage (dual, untested)
+             │         │         │         │
+  ═══════════│═════════│═════════│═════════│══════════  Service region
           ┌──▼─────────▼──┐   ┌──▼─────────▼──┐
           │    DCMAC0     │   │    DCMAC1     │
           │ (qsfp_0_n_1)  │   │ (qsfp_2_n_3)  │
-          │ port0  port1  │   │ port0  port1  │
-          └──┬────────────┘   └──┬────────────┘
-      eth_0  │             eth_2 │
-    512-bit  │ tx0/rx0           │ tx0/rx0
-       AXIS  │                   │
-  ═══════════│═══════════════════│══════════════════════  User region
-          ┌──▼───────────┐    ┌──▼───────────┐
-          │  producer_0  │    │  producer_1  │
-          │  consumer_0  │    │  consumer_1  │
-          └──────────────┘    └──────────────┘
+          └──┬─────────┬──┘   └──┬─────────┬──┘
+      eth_0  │   eth_1 │   eth_2 │   eth_3 │
+    512-bit  │ tx0/rx0 │         │         │
+       AXIS  │         │         │         │
+  ═══════════│═════════│═════════│═════════│══════════  User region
+          ┌──▼─────────▼─────────▼─────────▼──┐
+          │      producers  /  consumers      │
+          └───────────────────────────────────┘
 
 Networking is enabled per-port from the linker configuration. Adding an
 ``eth_N`` entry to the ``[network]`` section of ``config.cfg`` instantiates the
@@ -94,25 +91,52 @@ kernel's AXI-Stream ports to that port's ``tx0`` (transmit) and ``rx0``
    stream_connect=traffic_producer_0.axis_out:eth_0.tx0
    stream_connect=eth_0.rx0:traffic_consumer_0.axis_in
 
-Each enabled ``eth_N`` maps to one QSFP hierarchy and one DCMAC instance:
+Each enabled ``eth_N`` is QSFP cage N, served by one port of one DCMAC
+instance:
 
 .. list-table::
    :header-rows: 1
-   :widths: 20 30 20
+   :widths: 14 20 22 22 22
 
    * - Config port
      - QSFP hierarchy
-     - DCMAC instance
+     - DCMAC port
+     - GT quad
+     - DCMAC registers
    * - ``eth_0``
      - ``qsfp_0_n_1``
      - DCMAC0 port 0
+     - ``GTM_QUAD_X1Y7``
+     - ``0x0203_0200_0000`` + ``0x1000``
+   * - ``eth_1``
+     - ``qsfp_0_n_1``
+     - DCMAC0 port 2
+     - ``GTM_QUAD_X1Y8``
+     - ``0x0203_0200_0000`` + ``0x3000``
    * - ``eth_2``
      - ``qsfp_2_n_3``
+     - DCMAC1 port 0, or port 2 with ``eth_3``
+     - ``GTM_QUAD_X0Y10``
+     - ``0x0203_0300_0000`` + ``0x1000``, or + ``0x3000`` with ``eth_3``
+   * - ``eth_3``
+     - ``qsfp_2_n_3``
      - DCMAC1 port 0
+     - ``GTM_QUAD_X0Y9``
+     - ``0x0203_0300_0000`` + ``0x1000``
+
+An odd port (``eth_1``, ``eth_3``) puts its DCMAC in dual mode; a DCMAC with
+only its even port enabled stays single-port. In dual mode the DCMAC IP gives
+DCMAC1's port 0 to QSFP3 and port 2 to QSFP2, so the DCMAC port and register
+block of ``eth_2`` change when ``eth_3`` is enabled too. On the kernel side
+nothing moves: ``eth_N`` always uses AXI4-Stream pair 2N through the NoC.
+
+The two ports of a DCMAC share its clocking, its reset sequencer and its line
+rate. A host tool that reads a port's status or statistics has to use the port
+block from the table, not always the one at ``+ 0x1000``.
 
 This mapping is implemented by the service-region emitter in
-``linker/slashkit/emit/hw/service_region/service_layer_ctx.py``, which reads the
-enabled ports and builds the matching block-design hierarchy, AXI-Lite control
+``linker/slashkit/emit/hw/service_region/service_layer_ctx.py``
+(``eth_ports``), which reads the enabled ports and builds the matching block-design hierarchy, AXI-Lite control
 path, and AXI-Stream links.
 
 Source Code

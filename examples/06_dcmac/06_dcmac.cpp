@@ -27,22 +27,29 @@
 
 int main(int argc, char* argv[]) {
     try {
-        if (argc < 3) {
-            std::cerr << "Usage: " << argv[0] << " <BDF> <vrtbin file>" << std::endl;
+        if (argc < 3 || argc > 4) {
+            std::cerr << "Usage: " << argv[0] << " <BDF> <vrtbin file> [2|4]" << std::endl
+                      << "  2: eth_0 and eth_2 (config.cfg, default); "
+                      << "4: eth_0 to eth_3 (config_4port.cfg)" << std::endl;
             return 1;
         }
         std::string bdf = argv[1];
         std::string vrtbinFile = argv[2];
+        int ports = argc == 4 ? std::stoi(argv[3]) : 2;
+        if (ports != 2 && ports != 4) {
+            std::cerr << "Port count must be 2 or 4" << std::endl;
+            return 1;
+        }
         vrt::utils::Logger::setLogLevel(vrt::utils::LogLevel::DEBUG);
-        uint32_t size = 1024;
 
         vrt::Device device(bdf, vrtbinFile);
-        vrt::Kernel traffic_producer_0(device, "traffic_producer_0");
-        vrt::Kernel traffic_producer_1(device, "traffic_producer_1");
-        traffic_producer_0.start(101, 0);
-        traffic_producer_0.wait();
-        traffic_producer_1.start(85, 1);
-        traffic_producer_1.wait();
+        // traffic_producer_<i> sends on eth_0, eth_2, eth_1, eth_3 (config*.cfg).
+        const uint32_t flits[] = {101, 85, 67, 43};
+        for (int i = 0; i < ports; i++) {
+            vrt::Kernel producer(device, "traffic_producer_" + std::to_string(i));
+            producer.start(flits[i], i);
+            producer.wait();
+        }
         device.cleanup();
      } catch (std::exception const& e) {
         std::cerr << "Exception: " << e.what() << std::endl;

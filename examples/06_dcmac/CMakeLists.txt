@@ -60,6 +60,9 @@ add_vbin(TARGET "dcmac_hw"  PLATFORM "hw"  CFG "${CFG_FILE}" KERNELS ${_KERNELS}
 add_vbin(TARGET "dcmac_sim" PLATFORM "sim" CFG "${CFG_FILE}" KERNELS ${_KERNELS})
 add_vbin(TARGET "dcmac_emu" PLATFORM "emu" CFG "${CFG_FILE}" KERNELS ${_KERNELS})
 
+# All four QSFP cages (eth_0 to eth_3): hardware only.
+add_vbin(TARGET "dcmac4_hw" PLATFORM "hw" CFG "${CMAKE_CURRENT_SOURCE_DIR}/config_4port.cfg" KERNELS ${_KERNELS})
+
 # --- Executable ---
 add_executable(${PROJECT_NAME} 06_dcmac.cpp)
 target_include_directories(${PROJECT_NAME} PRIVATE ${_VRT_INCLUDES})
