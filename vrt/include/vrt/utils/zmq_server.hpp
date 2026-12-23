@@ -23,10 +23,14 @@
 
 #include <json/json.h>
 
+#include <chrono>
 #include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 #include <zmq.hpp>
 
+#include <vrt/utils/child_process.hpp>
 #include <vrt/utils/logger.hpp>
 
 namespace vrt {
@@ -37,12 +41,34 @@ namespace vrt {
  * The ZmqServer class provides functionality for communication between the host application
  * and a simulation/emulation executable using the ZeroMQ messaging library. It supports sending and
  * receiving commands, buffers, and streams, as well as reading and writing scalar values.
+ *
+ * Every request waits for its reply in short slices. If the executable serving the socket is
+ * known (setPeer()), a request fails as soon as that process is gone, with its exit status or
+ * signal in the message. A request also fails when no reply arrives within the reply timeout
+ * (environment variable VRT_EMU_REPLY_TIMEOUT_MS, default 60000, 0 for no limit). After such a
+ * failure the connection is unusable, and every later request throws with the first error.
  */
 class ZmqServer {
    private:
-    zmq::context_t context;  ///< ZeroMQ context for managing socket connections.
-    zmq::socket_t socket;    ///< ZeroMQ socket for communication.
-    std::string address;     ///< Server address.
+    zmq::context_t context;                ///< ZeroMQ context for managing socket connections.
+    zmq::socket_t socket;                  ///< ZeroMQ socket for communication.
+    std::string address;                   ///< Server address.
+    std::optional<zmq::socket_t> monitor;  ///< Connection events, until waitForPeer() is done.
+    std::shared_ptr<ChildProcess> peer;    ///< Process serving the socket, if known.
+    std::chrono::milliseconds replyTimeout;  ///< Reply timeout, 0 for no limit.
+    std::string failure;  ///< First transport error; the connection is unusable once set.
+
+    std::string peerName() const;
+    void checkUsable(const std::string& operation);
+    [[noreturn]] void fail(const std::string& operation, const std::string& reason);
+    void checkPeerAlive(const std::string& operation);
+    void checkDeadline(const std::string& operation,
+                       std::chrono::steady_clock::time_point start, const char* waitingFor);
+    void sendPart(zmq::message_t& message, zmq::send_flags flags, const std::string& operation);
+    zmq::message_t receiveReply(const std::string& operation);
+    zmq::message_t request(const std::string& operation, const std::string& payload,
+                           const std::vector<uint8_t>* data = nullptr);
+    void stopMonitor();
 
    public:
     /**
@@ -53,6 +79,52 @@ class ZmqServer {
     ZmqServer(std::string address);
 
     ZmqServer() = delete;
+
+    /**
+     * @brief Sets the process that serves the socket.
+     *
+     * Requests then fail as soon as this process is gone, instead of waiting for the timeout.
+     *
+     * @param process The process, or nullptr to stop checking.
+     */
+    void setPeer(std::shared_ptr<ChildProcess> process);
+
+    /**
+     * @brief Sets how long a request waits for its reply.
+     *
+     * @param timeout The timeout; 0 means no limit.
+     */
+    void setReplyTimeout(std::chrono::milliseconds timeout);
+
+    /**
+     * @brief Returns how long a request waits for its reply; 0 means no limit.
+     */
+    std::chrono::milliseconds getReplyTimeout() const;
+
+    /**
+     * @brief Waits until the socket is connected to the server.
+     *
+     * Sends nothing. Throws if the peer process ends first or if @p timeout (0 for no limit)
+     * passes. Returns at once if the connection was already seen.
+     *
+     * @param timeout How long to wait.
+     */
+    void waitForPeer(std::chrono::milliseconds timeout);
+
+    /**
+     * @brief Returns true while no transport error has made the connection unusable.
+     */
+    bool usable() const;
+
+    /**
+     * @brief Reads a timeout in milliseconds from an environment variable.
+     *
+     * @param name The variable name.
+     * @param fallback The value used when the variable is unset or not a non-negative integer.
+     * @return The timeout; 0 means no limit.
+     */
+    static std::chrono::milliseconds timeoutFromEnv(const char* name,
+                                                    std::chrono::milliseconds fallback);
 
     /**
      * @brief Sends a named buffer to the server.

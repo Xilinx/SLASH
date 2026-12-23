@@ -121,4 +121,42 @@ macro(add_vrt_vbin_test test_name test_source)
 endmacro()
 
 add_vrt_vbin_test(vrtbin_integration_test vrtbin_integration_test.cpp)
+
+# --- Runtime process tests ---
+# A fake vpp_emu/vpp_sim that exits, crashes, hangs or stops answering on request
+# (VRT_FAKE_RUNTIME_MODE), packaged like the stub VBINs.
+add_executable(vrt_fake_runtime fixtures/fake_runtime/fake_runtime.cpp)
+target_link_libraries(vrt_fake_runtime PRIVATE jsoncpp_lib PkgConfig::PC_ZMQ)
+
+function(add_fake_runtime_vbin out_var name system_map exec_name)
+  set(vbin ${CMAKE_CURRENT_BINARY_DIR}/${name}.vbin)
+  set(staging ${CMAKE_CURRENT_BINARY_DIR}/${name}_staging)
+  add_custom_command(
+    OUTPUT ${vbin}
+    COMMAND ${CMAKE_COMMAND} -E rm -rf ${staging}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${staging}
+    COMMAND ${CMAKE_COMMAND} -E copy ${STUB_VBIN_DIR}/${system_map} ${staging}/system_map.xml
+    COMMAND ${CMAKE_COMMAND} -E copy ${STUB_VBIN_DIR}/emu_manifest.json ${staging}/emu_manifest.json
+    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:vrt_fake_runtime> ${staging}/${exec_name}
+    COMMAND chmod +x ${staging}/${exec_name}
+    COMMAND tar cf ${vbin} -C ${staging} .
+    DEPENDS vrt_fake_runtime ${STUB_VBIN_DIR}/${system_map} ${STUB_VBIN_DIR}/emu_manifest.json
+    COMMENT "Creating ${name} VBIN"
+  )
+  set(${out_var} ${vbin} PARENT_SCOPE)
+endfunction()
+
+add_fake_runtime_vbin(FAKE_EMU_VBIN fake_runtime_emu system_map_emu.xml vpp_emu)
+add_fake_runtime_vbin(FAKE_SIM_VBIN fake_runtime_sim system_map_sim.xml vpp_sim)
+add_custom_target(fake_runtime_vbins DEPENDS ${FAKE_EMU_VBIN} ${FAKE_SIM_VBIN})
+
+add_executable(runtime_process_test runtime_process_test.cpp)
+target_link_libraries(runtime_process_test PRIVATE GTest::gtest_main GTest::gmock vrt::vrt)
+target_compile_definitions(runtime_process_test PRIVATE
+  FAKE_EMU_VBIN_PATH="${FAKE_EMU_VBIN}"
+  FAKE_SIM_VBIN_PATH="${FAKE_SIM_VBIN}")
+add_dependencies(runtime_process_test fake_runtime_vbins)
+# A test that blocks is a failure here, so give each one a hard limit.
+gtest_discover_tests(runtime_process_test PROPERTIES TIMEOUT 60)
+add_dependencies(unit_tests runtime_process_test)
 add_vrt_vbin_test(device_test device_test.cpp)

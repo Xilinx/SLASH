@@ -115,3 +115,30 @@ Limitations:
 - Memory roundtrip fidelity may differ from hardware (floating-point
   representation in the simulator can introduce NaN artefacts that the
   application must handle).
+
+When the Emulator or Simulator Fails
+====================================
+
+In emulation and simulation, ``vrt::Device`` starts the ``vpp_emu`` or
+``vpp_sim`` executable from the vrtbin as a child process and keeps its PID.
+The constructor waits until the executable has opened its ZeroMQ socket. If the
+executable exits before that, or does not open the socket within
+``VRT_EMU_STARTUP_TIMEOUT_MS`` milliseconds (60000 by default), the constructor
+throws an exception that names the executable and how it ended, for example
+``vpp_emu (pid 4242) exited with status 1``.
+
+Each request then waits for its reply in short intervals and checks the child
+process in between. If the process has ended, the request throws at once with
+the name of the request and the exit status or signal, for example
+``ZMQ readRegister(vadd) failed: vpp_emu (pid 4242) was killed by signal 6
+(Aborted)``. A request whose reply does not arrive within
+``VRT_EMU_REPLY_TIMEOUT_MS`` milliseconds (60000 by default) also throws. A
+long RTL simulation can need more than that, whereas a value of 0 removes the
+limit and the request then fails only if the process ends. After such an
+error the connection cannot be used any more, and every later request throws
+with the first error.
+
+``Device::cleanup()`` and the destructor do not throw. They send ``exit`` if
+the connection still works and wait for the process to end. If it does not
+end, it is stopped with SIGTERM and then SIGKILL, so no emulator or simulator
+process is left behind.
