@@ -22,6 +22,8 @@
 #include <vrt/utils/platform.hpp>
 
 #include <filesystem>
+#include <iterator>
+#include <string>
 
 #include "test_helpers.hpp"
 
@@ -67,6 +69,20 @@ TEST_F(VrtbinEmuTest, FindsEmulationManifest) {
 TEST_F(VrtbinEmuTest, NoPdiFilesForEmulation) {
     vrt::Vrtbin vrtbin(STUB_EMU_VBIN_PATH, "0000:00:00");
     EXPECT_TRUE(vrtbin.getPdiPaths().empty());
+}
+
+TEST_F(VrtbinEmuTest, BdfSpellingsShareOneCacheEntry) {
+    const std::string expected = vrt::Vrtbin::getSystemMapPathFromBdf("0000:0a:00");
+
+    for (const char* bdf : {"0A:00", "0a:00.1", "0000:0a:00", "0000:0A:00.1"}) {
+        vrt::Vrtbin vrtbin(STUB_EMU_VBIN_PATH, bdf);
+        EXPECT_EQ(vrtbin.getSystemMapPath(), expected) << bdf;
+    }
+
+    EXPECT_TRUE(std::filesystem::exists(expected));
+    const auto cacheEntries = std::distance(std::filesystem::directory_iterator(tmpDir),
+                                            std::filesystem::directory_iterator());
+    EXPECT_EQ(cacheEntries, 2) << "expected only metadata_0000_0a_00 and vrtbin_0000_0a_00";
 }
 
 class VrtbinSimTest : public ::testing::Test {
