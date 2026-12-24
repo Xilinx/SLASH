@@ -37,3 +37,35 @@ add_vrtd_test(reset_test reset_test.cpp)
 add_vrtd_test(clock_test clock_test.cpp)
 add_vrtd_test(shell_build_id_test shell_build_id_test.cpp)
 add_vrtd_test(hbm_strip_test hbm_strip_test.cpp)
+
+add_executable(libvrtdpp_test libvrtdpp_test.cpp)
+target_link_libraries(
+  libvrtdpp_test
+  PRIVATE
+    GTest::gtest_main
+    vrtd::libvrtdpp
+    Threads::Threads
+)
+set_target_properties(libvrtdpp_test PROPERTIES
+  CXX_STANDARD 17
+  CXX_STANDARD_REQUIRED YES
+)
+gtest_discover_tests(libvrtdpp_test)
+add_dependencies(unit_tests libvrtdpp_test)
+
+# Compile Connection here so linker wrapping also intercepts calls in shared builds.
+add_executable(connection_dma_test
+  connection_dma_test.cpp
+  ../libvrtdpp/src/connection.cpp
+  ../libvrtdpp/src/error.cpp
+)
+target_compile_features(connection_dma_test PRIVATE cxx_std_17)
+target_include_directories(connection_dma_test PRIVATE ../libvrtdpp/include)
+target_link_libraries(connection_dma_test PRIVATE GTest::gtest_main libvrtd Threads::Threads)
+target_link_options(connection_dma_test PRIVATE
+  -Wl,--wrap=vrtd_connect
+  -Wl,--wrap=vrtd_buffer_sync_to_device
+  -Wl,--wrap=vrtd_buffer_sync_from_device
+)
+gtest_discover_tests(connection_dma_test)
+add_dependencies(unit_tests connection_dma_test)
