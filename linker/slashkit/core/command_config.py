@@ -170,6 +170,8 @@ Connectivity Configuration Format:
   [network]  - Enable Ethernet interfaces
     eth_<idx>=<0|1>
       Example: eth_0=1
+    dynamic_rate=<0|1>
+      1: the DCMACs switch between 200G and 100G at runtime (one rate per DCMAC)
 
   [user_region]  - Custom TCL scripts
     pre_synth=<path_to_tcl>

@@ -1134,6 +1134,9 @@ set_property APERTURES {{0x208_0000_0000 32G}} [get_bd_intf_ports S_VIRT_03]
   set ::DCMAC1_ENABLED   {{ dc_enable_1 }}
   set ::DUAL_QSFP_DCMAC0 {{ dual_qsfp_0 }}
   set ::DUAL_QSFP_DCMAC1 {{ dual_qsfp_1 }}
+  # [network] dynamic_rate: 200G / 100G at runtime, rate_100g per DCMAC from
+  # the window-anchor GPIO (below)
+  set ::DCMAC_DYNAMIC_RATE {{ dynamic_rate|default(0) }}
 
   add_dcmac_inst
 
@@ -1180,6 +1183,7 @@ set_property APERTURES {{0x208_0000_0000 32G}} [get_bd_intf_ports S_VIRT_03]
   set ::DCMAC1_ENABLED   0
   set ::DUAL_QSFP_DCMAC0 0
   set ::DUAL_QSFP_DCMAC1 0
+  set ::DCMAC_DYNAMIC_RATE 0
   # Ethernet disabled; no DCMAC hierarchy created.
 {% endif %}
 
@@ -1202,16 +1206,19 @@ set_property APERTURES {{0x208_0000_0000 32G}} [get_bd_intf_ports S_VIRT_03]
   # the i-th QSFP block. Writing 0 then 1 reruns that block's dcmac_reset_ctrl
   # sequence (GT reset, then DCMAC TX/RX) on its own: the power-on sequence
   # resets both ports' GTs at once, before either far end transmits, and the
-  # receivers do not train.
+  # receivers do not train. With [network] dynamic_rate, bit 2 + d is also
+  # rate_100g of DCMAC d (0 after reset: 200G); see
+  # service_layer_ctx.SL_RATE_BIT_BASE.
   {% if sl_window_anchor_enabled|default(false) %}
   {# At least 2 bits: xlslice takes DIN_WIDTH 2 and up, so one DCMAC (eth_0 or
      eth_1 alone, or eth_2 / eth_3 alone) would not validate with 1. #}
-  {% set sl_anchor_width = [sl_qsfp_blocks|default([])|length, 2]|max %}
+  {% set sl_anchor_width = sl_anchor_width|default([sl_qsfp_blocks|default([])|length, 2]|max) %}
+  {% set sl_anchor_default = sl_anchor_default|default("0x%08X"|format(2 ** sl_anchor_width - 1)) %}
   create_bd_cell -type ip -vlnv xilinx.com:ip:axi_gpio:2.0 {{ sl_window_anchor_name }}
   set_property -dict [list \
     CONFIG.C_ALL_OUTPUTS  {1} \
     CONFIG.C_GPIO_WIDTH   {{ "{" ~ sl_anchor_width ~ "}" }} \
-    CONFIG.C_DOUT_DEFAULT {{ "{" ~ "0x%08X"|format(2 ** sl_anchor_width - 1) ~ "}" }} \
+    CONFIG.C_DOUT_DEFAULT {{ "{" ~ sl_anchor_default ~ "}" }} \
     CONFIG.C_IS_DUAL      {0} \
   ] [get_bd_cells {{ sl_window_anchor_name }}]
   connect_bd_net [get_bd_pins {{ sl_clk0 }}] [get_bd_pins {{ sl_window_anchor_name }}/s_axi_aclk]
@@ -1272,6 +1279,19 @@ set_property APERTURES {{0x208_0000_0000 32G}} [get_bd_intf_ports S_VIRT_03]
     {% else %}
     connect_bd_net [get_bd_pins proc_sys_reset_network/peripheral_aresetn] [get_bd_pins {{ q }}/aresetn]
     {% endif %}
+  {% endfor %}
+
+  # rate_100g of each DCMAC built with dynamic_rate = window-anchor GPIO bit
+  # (any clock: dcmac_rate_sel synchronises it)
+  {% for r in sl_rate_bits|default([]) %}
+    create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 {{ r.hier }}_rate_bit
+    set_property -dict [list \
+      CONFIG.DIN_WIDTH {{ "{" ~ sl_anchor_width ~ "}" }} \
+      CONFIG.DIN_FROM  {{ "{" ~ r.bit ~ "}" }} \
+      CONFIG.DIN_TO    {{ "{" ~ r.bit ~ "}" }} \
+    ] [get_bd_cells {{ r.hier }}_rate_bit]
+    connect_bd_net [get_bd_pins {{ sl_window_anchor_name }}/gpio_io_o] [get_bd_pins {{ r.hier }}_rate_bit/Din]
+    connect_bd_net [get_bd_pins {{ r.hier }}_rate_bit/Dout] [get_bd_pins {{ r.hier }}/rate_100g]
   {% endfor %}
 
 {% else %}

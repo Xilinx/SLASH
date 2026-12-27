@@ -341,6 +341,29 @@ class TestParseConnectivityFile:
         """))
         assert cfg.net.enabled_eth == set()
 
+    def test_network_dynamic_rate(self, cfg_file):
+        cfg = parse_connectivity_file(cfg_file("""\
+            [network]
+            eth_0=1
+            dynamic_rate=1
+        """))
+        assert cfg.net.dynamic_rate is True
+
+    def test_network_dynamic_rate_off_by_default(self, cfg_file):
+        cfg = parse_connectivity_file(cfg_file("""\
+            [network]
+            eth_0=1
+        """))
+        assert cfg.net.dynamic_rate is False
+
+    @pytest.mark.parametrize("value", ["2", "yes", ""])
+    def test_network_dynamic_rate_bad_value_raises(self, cfg_file, value):
+        with pytest.raises(ValueError, match="dynamic_rate must be 0 or 1"):
+            parse_connectivity_file(cfg_file(f"""\
+                [network]
+                dynamic_rate={value}
+            """))
+
     def test_network_unknown_key_ignored(self, cfg_file):
         # Unrecognised keys in [network] are silently skipped.
         cfg = parse_connectivity_file(cfg_file("""\

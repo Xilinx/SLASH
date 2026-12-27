@@ -40,8 +40,10 @@ proc slash_setup_dcmac { {versal_dcmac_root ""} } {
         axis_to_dcmac_seg_wrapper.v
         clock_utils.v
         dcmac200g_ctl_port.v
+        dcmac_rate_sel.v
         dcmac_reset_ctrl.sv
         dcmac_reset_ctrl_wrapper.v
+        dcmac_rx_seg_mask.v
     } {
         import_files -fileset sources_1 -norecurse [file join $hdl_dir $f]
     }
@@ -54,10 +56,16 @@ proc add_dcmac_inst {} {
 
     # DCMAC AXIS clock in MHz; consumed by cr_bd_dcmac for aclk FREQ_HZ.
     set NCLK_F 250
+    # [network] dynamic_rate: 200G / 100G at runtime, a rate_100g pin on each
+    # DCMAC hierarchy (Versal-DCMAC README, "Runtime rate")
+    set dyn [expr {[info exists ::DCMAC_DYNAMIC_RATE] ? $::DCMAC_DYNAMIC_RATE : 0}]
 
     if { $dc0 == 1 } {
-        # bd_dcmac_qsfp args: parentCell, dcmac_index, dual_dcmac, dcmac_axil, board, nclk_f
-        bd_dcmac_qsfp "" 0 $dq0 1 v80 $NCLK_F
+        # bd_dcmac_qsfp args: parentCell, dcmac_index, dual_dcmac, dcmac_axil, board, nclk_f,
+        # dynamic_rate
+        if { [bd_dcmac_qsfp "" 0 $dq0 1 v80 $NCLK_F $dyn] != 0 } {
+            error "bd_dcmac_qsfp failed for DCMAC 0"
+        }
         # DCMAC 0 register space (256K).
         assign_bd_address \
             -offset 0x020302000000 -range 0x00040000 \
@@ -65,7 +73,9 @@ proc add_dcmac_inst {} {
             [get_bd_addr_segs qsfp_0_n_1/dcmac_wrapper/dcmac_0/s_axi/Reg] -force
     }
     if { $dc1 == 1 } {
-        bd_dcmac_qsfp "" 1 $dq1 1 v80 $NCLK_F
+        if { [bd_dcmac_qsfp "" 1 $dq1 1 v80 $NCLK_F $dyn] != 0 } {
+            error "bd_dcmac_qsfp failed for DCMAC 1"
+        }
         assign_bd_address \
             -offset 0x020303000000 -range 0x00040000 \
             -target_address_space [get_bd_addr_spaces S_AXILITE_INI] \

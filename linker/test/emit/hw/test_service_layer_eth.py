@@ -38,8 +38,8 @@ from slashkit.emit.hw.service_region.service_layer_ctx import (
 )
 
 
-def _net(*eth):
-    return types.SimpleNamespace(enabled_eth=set(eth))
+def _net(*eth, dynamic_rate=False):
+    return types.SimpleNamespace(enabled_eth=set(eth), dynamic_rate=dynamic_rate)
 
 
 def _ports(*eth):
@@ -136,3 +136,58 @@ def test_template_wires_all_four_cages(tmp_path):
     assert [f"dummy_noc_{i}/" in ties for i in range(8)] == [
         False, True, False, True, False, True, False, True]
     assert ties.rstrip().endswith("[get_bd_pins dummy_noc_7/M00_AXIS_tready]")
+
+
+def _render(tmp_path, net):
+    ctx = {"project_name": "p", "service_layer_bd_name": "service_layer_p",
+           "dcmac_tcl": "/x/slash_wrapper.tcl", "versal_dcmac_root": "/x/versal"}
+    ctx.update(build_service_layer_context(net))
+    ctx.update(build_service_axilite_ctx(net))
+    ctx.update(build_service_noc_axis_ctx(net))
+    out = tmp_path / "service_layer.tcl"
+    render_template("service_layer.tcl", out, ctx)
+    return out.read_text()
+
+
+def test_fixed_rate_anchor_is_unchanged(tmp_path):
+    """Without dynamic_rate the anchor GPIO is the reset enables only, as before."""
+    for eth, width in [((0, 1, 2, 3), 2), ((2,), 2)]:
+        ctx = build_service_axilite_ctx(_net(*eth))
+        assert (ctx["sl_anchor_width"], ctx["sl_anchor_default"], ctx["sl_rate_bits"]) == (
+            width, "0x00000003", [])
+        tcl = _render(tmp_path, _net(*eth))
+        assert "set ::DCMAC_DYNAMIC_RATE 0" in tcl
+        assert "_rate_bit" not in tcl
+
+
+def test_dynamic_rate_bit_per_dcmac():
+    """Bit 2 + d of the anchor GPIO is rate_100g of DCMAC d, 0 (200G) after reset."""
+    ctx = build_service_axilite_ctx(_net(0, 1, 2, 3, dynamic_rate=True))
+    assert ctx["sl_anchor_width"] == 4
+    assert ctx["sl_anchor_default"] == "0x00000003"
+    assert ctx["sl_rate_bits"] == [{"hier": "qsfp_0_n_1", "bit": 2},
+                                   {"hier": "qsfp_2_n_3", "bit": 3}]
+    # DCMAC1 alone: its reset enable is bit 0, its rate bit stays 3
+    ctx = build_service_axilite_ctx(_net(2, 3, dynamic_rate=True))
+    assert ctx["sl_rate_bits"] == [{"hier": "qsfp_2_n_3", "bit": 3}]
+    ctx = build_service_layer_context(_net(2, 3, dynamic_rate=True))
+    assert ctx["dynamic_rate"] == 1
+
+
+def test_dynamic_rate_without_cages_is_off():
+    net = _net(dynamic_rate=True)
+    assert build_service_layer_context(net)["dynamic_rate"] == 0
+    assert build_service_axilite_ctx(net)["sl_rate_bits"] == []
+
+
+def test_template_wires_rate_100g(tmp_path):
+    tcl = _render(tmp_path, _net(0, 1, 2, 3, dynamic_rate=True))
+    assert "set ::DCMAC_DYNAMIC_RATE 1" in tcl
+    assert "CONFIG.C_GPIO_WIDTH   {4}" in tcl
+    assert "CONFIG.C_DOUT_DEFAULT {0x00000003}" in tcl
+    for hier, bit in [("qsfp_0_n_1", 2), ("qsfp_2_n_3", 3)]:
+        assert f"CONFIG.DIN_FROM  {{{bit}}}" in tcl
+        assert (f"connect_bd_net [get_bd_pins {hier}_rate_bit/Dout] "
+                f"[get_bd_pins {hier}/rate_100g]") in tcl
+    # the reset slices follow the wider GPIO
+    assert tcl.count("CONFIG.DIN_WIDTH {4}") == 4
