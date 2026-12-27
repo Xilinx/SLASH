@@ -210,9 +210,14 @@ In the service shell:
      - ``qsfp_2_n_3`` DCMAC 1 (``dcmac_wrapper/dcmac_1/s_axi``): ``eth_2``, ``eth_3``.
    * - ``0x07FF_0000``
      - 64 KB
-     - ``sl_window_anchor``. Reserved, for the same reason as the user region's
+     - ``sl_window_anchor``, for the same reason as the user region's
        anchor above; present whenever the service layer is rebuilt, which is
-       whenever networking is enabled.
+       whenever networking is enabled. It is an AXI GPIO whose data register
+       (offset 0) drives DCMAC controls: bit *i* (*i* < 2) enables the *i*-th
+       DCMAC the design has (1 after reset; 0 then 1 reruns its reset
+       sequence and resets its registers), and with ``[network]
+       dynamic_rate=1`` bit 2 + *d* selects 100G on DCMAC *d* (0 after reset:
+       200G).
 
 PF2 BAR4 — Static Shell
 =======================

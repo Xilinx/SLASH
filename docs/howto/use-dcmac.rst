@@ -125,6 +125,31 @@ Enabling ``eth_1`` or ``eth_3`` runs that DCMAC with both of its ports
 ``eth_2``. Build target ``dcmac4_hw``, and run the host program with ``4`` as
 its third argument.
 
+200G and 100G at Runtime
+------------------------
+
+With ``dynamic_rate=1`` in ``[network]``, each DCMAC can run its ports at
+200GAUI-4 (RS(544) FEC, PAM4) or 100CAUI-4 (100GBASE-SR4 / CR4, NRZ) and switch
+between them at runtime:
+
+.. code-block:: ini
+
+   [network]
+   eth_0=1
+   eth_1=1
+   eth_2=1
+   eth_3=1
+   dynamic_rate=1
+
+``config_4port_dyn.cfg`` is ``config_4port.cfg`` with this line; build target
+``dcmac4dyn_hw``. The kernel side does not change: the AXI4-Stream width and
+clock stay the same, and at 100G a port accepts a beat every other cycle.
+
+The rate is per DCMAC, not per cage: the DCMAC IP maps the transceiver lanes
+only when all of its ports are PAM4 or all NRZ, so ``eth_0`` and ``eth_1`` always
+run at the same rate, and so do ``eth_2`` and ``eth_3``. Every DCMAC starts at
+200G after the image is loaded.
+
 The Kernels
 ===========
 
@@ -238,7 +263,7 @@ out. Run the ``git submodule update`` command from the prerequisites.
 **Link never comes up** — check that the cable runs between the cages the
 configuration enables: cages 0 and 2 for ``config.cfg``, cages 0–2 and 1–3 for
 ``config_4port.cfg``. Confirm the far end is configured for 200GAUI-4 with
-RS(544) FEC.
+RS(544) FEC, or, with ``dynamic_rate``, for the rate the DCMAC runs at.
 
 **Statistics read back as zero** — confirm the DCMAC control window is reachable
 over the BAR: DCMAC0 (``eth_0``, ``eth_1``) at ``0x0203_0200_0000`` and DCMAC1
