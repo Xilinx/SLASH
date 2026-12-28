@@ -80,7 +80,7 @@ Schema
      <ClockFrequency>250000000</ClockFrequency>
 
      <ServiceLayer>
-       <Ethernet enabled="true">
+       <Ethernet enabled="true" dynamic_rate="false">
          <eth index="0" />
        </Ethernet>
        <VIRT>
@@ -124,6 +124,14 @@ Key elements:
 
 ``<ClockFrequency>``
    Kernel clock frequency in Hz (e.g. ``250000000`` for 250 MHz).
+
+``<Ethernet>``
+   The QSFP cages the design enables (``eth_N`` in ``[network]``), one
+   ``<eth index="N">`` each, and whether their DCMACs can switch between
+   200G and 100G at runtime (``dynamic_rate``, from ``[network]
+   dynamic_rate=1``). It says only what the hardware contains: the DCMAC and
+   control registers behind it are at fixed service-layer addresses
+   (:doc:`bar-address-map`).
 
 ``<Kernel>``
    One block per kernel instance. Contains the instance name, base address,

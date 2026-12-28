@@ -3,7 +3,7 @@
   <ShellType>{{ shell_type }}</ShellType>
   <ClockFrequency>{{ clock_hz }}</ClockFrequency>
   <ServiceLayer>
-    <Ethernet enabled="{{ "true" if service_layer.eth_enabled else "false" }}">
+    <Ethernet enabled="{{ "true" if service_layer.eth_enabled else "false" }}" dynamic_rate="{{ "true" if service_layer.dynamic_rate else "false" }}">
 {% for idx in service_layer.eth_indices %}
       <eth index="{{ idx }}" />
 {% endfor %}
