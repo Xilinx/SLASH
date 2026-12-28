@@ -24,6 +24,7 @@
  */
 
 #include <vrt/device.hpp>
+#include <vrt/network/dcmac_control.hpp>
 
 #include <unistd.h>
 
@@ -362,6 +363,49 @@ void Device::parseSystemMap() {
         kernel.second.setServer(zmqServer);
     }
     this->qdmaConnections = parser.getQdmaConnections();
+    this->ethernet = parser.getEthernet();
+    this->dcmacControl.reset();
+}
+
+std::shared_ptr<network::DcmacControl> Device::getDcmacControl() {
+    if (platform != Platform::HARDWARE) {
+        throw std::runtime_error(
+            "Ethernet ports: not supported on this platform (hardware only; emulation and "
+            "simulation have no DCMAC)");
+    }
+    if (!ethernet.enabled) {
+        throw std::runtime_error(
+            "Ethernet ports: not supported on this platform (the design has no [network] eth_N)");
+    }
+    if (!dcmacControl) {
+        if (!vrtdDevice.has_value()) {
+            throw std::runtime_error("Ethernet ports: no vrtd device");
+        }
+        auto bar = std::make_shared<vrtd::BarFile>(
+            vrtdDevice->getBar(network::reg::BAR).openBarFile());
+        dcmacControl = std::make_shared<network::DcmacControl>(
+            std::make_unique<network::BarRegisterIo>(bar), ethernet.cages, ethernet.dynamicRate,
+            network::Timing{}, "/tmp/vrt-" + bdfFull + "-sl-anchor.lock");
+    }
+    return dcmacControl;
+}
+
+std::vector<Port> Device::getPorts() {
+    std::vector<Port> ports;
+    if (platform != Platform::HARDWARE || !ethernet.enabled) {
+        return ports;
+    }
+    auto control = getDcmacControl();
+    for (uint32_t eth : ethernet.cages) {
+        ports.emplace_back(control, eth);
+    }
+    return ports;
+}
+
+Port Device::getPort(uint32_t eth) { return Port(getDcmacControl(), eth); }
+
+bool Device::setSpeed(LinkSpeed speed, Fec fec, std::chrono::milliseconds wait, unsigned tries) {
+    return getDcmacControl()->setSpeedAll(speed, fec, wait, tries);
 }
 
 Kernel Device::getKernel(const std::string& name) {

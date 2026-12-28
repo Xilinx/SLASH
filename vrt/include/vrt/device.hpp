@@ -42,6 +42,7 @@
 
 #include <vrt/allocator/allocator.hpp>
 #include <vrt/kernel.hpp>
+#include <vrt/port.hpp>
 #include <vrt/vrt_version.hpp>
 #include <vrt/vrtbin.hpp>
 #include <vrt/driver/qdma_logic.hpp>
@@ -116,6 +117,14 @@ class Device {
     std::optional<vrtd::Device> vrtdDevice;                     ///< vrtd device handle (requires session)
     std::shared_ptr<ChildProcess> runtimeProcess;               ///< vpp_emu/vpp_sim process
     bool cleanupDone = false;                                   ///< Guard to make cleanup idempotent
+    EthernetInfo ethernet;                                      ///< QSFP cages of the design
+    std::shared_ptr<network::DcmacControl> dcmacControl;        ///< opened by the first getPort()
+
+    /**
+     * @brief The DCMAC control of the service layer, opened on first use.
+     * @throws std::runtime_error when the platform has no Ethernet ports.
+     */
+    std::shared_ptr<network::DcmacControl> getDcmacControl();
 
     /**
      * @brief Starts the emulation or simulation executable and waits until it serves zmqServer.
@@ -254,6 +263,33 @@ class Device {
      * @brief Gets the QDMA streaming interfaces.
      */
     std::vector<QdmaIntf*> getQdmaInterfaces();
+
+    /**
+     * @brief Ethernet ports (QSFP cages) of the design, in eth_N order. Empty when the design
+     *        has none, and on emulation and simulation.
+     */
+    std::vector<Port> getPorts();
+
+    /**
+     * @brief Ethernet port eth_N.
+     * @throws std::runtime_error "not supported on this platform" when the design has no
+     *         Ethernet ports or the platform is emulation or simulation.
+     * @throws std::invalid_argument when the design does not enable eth_N.
+     */
+    Port getPort(uint32_t eth);
+
+    /**
+     * @brief Switches every Ethernet port of the design to @p speed, then waits up to @p wait
+     *        for the ports whose link was up before (a cable may join ports of different
+     *        DCMACs, so all of them switch first). At 100G a port that stays down gets its
+     *        DCMAC's reset sequence rerun, up to @p tries times.
+     * @return true if every port that was up before is up again.
+     * @throws std::runtime_error "not supported on this platform" without Ethernet ports, on
+     *         emulation and simulation, and for a design linked without [network] dynamic_rate=1.
+     * @throws std::invalid_argument for Fec::None at 200G.
+     */
+    bool setSpeed(LinkSpeed speed, Fec fec = Fec::RS,
+                  std::chrono::milliseconds wait = std::chrono::seconds(3), unsigned tries = 3);
 };
 }  // namespace impl
 
@@ -363,6 +399,24 @@ class Device {
      * @brief Gets the platform.
      */
     Platform getPlatform() { return handle->getPlatform(); }
+
+    /**
+     * @brief Ethernet ports of the design; see impl::Device::getPorts().
+     */
+    std::vector<Port> getPorts() { return handle->getPorts(); }
+
+    /**
+     * @brief Ethernet port eth_N; see impl::Device::getPort().
+     */
+    Port getPort(uint32_t eth) { return handle->getPort(eth); }
+
+    /**
+     * @brief Switches every Ethernet port and waits; see impl::Device::setSpeed().
+     */
+    bool setSpeed(LinkSpeed speed, Fec fec = Fec::RS,
+                  std::chrono::milliseconds wait = std::chrono::seconds(3), unsigned tries = 3) {
+        return handle->setSpeed(speed, fec, wait, tries);
+    }
 
     /**
      * @brief Return the internal device handle.

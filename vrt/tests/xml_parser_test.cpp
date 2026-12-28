@@ -22,6 +22,7 @@
 #include <vrt/utils/platform.hpp>
 
 #include <filesystem>
+#include <set>
 
 #include "test_helpers.hpp"
 
@@ -297,4 +298,69 @@ TEST_F(XMLParserTest, ParseKernelConnections) {
     parser.parseXML();
     auto kernels = parser.getKernels();
     ASSERT_EQ(kernels.count("k"), 1u);
+}
+
+TEST_F(XMLParserTest, ParseEthernetCagesAndDynamicRate) {
+    auto path = writeXml(R"(<?xml version="1.0"?>
+<SystemMap>
+  <Platform>Hardware</Platform>
+  <ServiceLayer>
+    <Ethernet enabled="true" dynamic_rate="true">
+      <eth index="3" />
+      <eth index="1" />
+    </Ethernet>
+    <VIRT>
+      <interface index="0" connection="unused" />
+    </VIRT>
+  </ServiceLayer>
+</SystemMap>)");
+    vrt::XMLParser parser(path);
+    parser.parseXML();
+    auto eth = parser.getEthernet();
+    EXPECT_TRUE(eth.enabled);
+    EXPECT_TRUE(eth.dynamicRate);
+    EXPECT_EQ(eth.cages, (std::set<uint32_t>{1, 3}));
+}
+
+TEST_F(XMLParserTest, ParseEthernetWithoutDynamicRateAttribute) {
+    // system maps written before dynamic_rate existed
+    auto path = writeXml(R"(<?xml version="1.0"?>
+<SystemMap>
+  <Platform>Hardware</Platform>
+  <ServiceLayer>
+    <Ethernet enabled="true">
+      <eth index="0" />
+    </Ethernet>
+  </ServiceLayer>
+</SystemMap>)");
+    vrt::XMLParser parser(path);
+    parser.parseXML();
+    auto eth = parser.getEthernet();
+    EXPECT_TRUE(eth.enabled);
+    EXPECT_FALSE(eth.dynamicRate);
+    EXPECT_EQ(eth.cages, (std::set<uint32_t>{0}));
+}
+
+TEST_F(XMLParserTest, ParseEthernetDisabledOrAbsent) {
+    auto disabled = writeXml(R"(<?xml version="1.0"?>
+<SystemMap>
+  <Platform>Hardware</Platform>
+  <ServiceLayer>
+    <Ethernet enabled="false" dynamic_rate="true">
+    </Ethernet>
+  </ServiceLayer>
+</SystemMap>)");
+    vrt::XMLParser a(disabled);
+    a.parseXML();
+    EXPECT_FALSE(a.getEthernet().enabled);
+    EXPECT_FALSE(a.getEthernet().dynamicRate);
+    EXPECT_TRUE(a.getEthernet().cages.empty());
+
+    auto absent = writeXml(R"(<?xml version="1.0"?>
+<SystemMap>
+  <Platform>Hardware</Platform>
+</SystemMap>)");
+    vrt::XMLParser b(absent);
+    b.parseXML();
+    EXPECT_FALSE(b.getEthernet().enabled);
 }

@@ -26,6 +26,7 @@
 
 #include <iostream>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,17 @@
 
 namespace vrt {
 class Kernel;
+
+/**
+ * @brief The Ethernet part of the service layer, as system_map.xml lists it:
+ *        <ServiceLayer><Ethernet enabled=".." dynamic_rate=".."><eth index="N"/>...
+ *        Only what the hardware contains; the DCMAC registers are at fixed addresses.
+ */
+struct EthernetInfo {
+    bool enabled = false;        ///< the design has at least one QSFP cage
+    bool dynamicRate = false;    ///< linked with [network] dynamic_rate=1
+    std::set<uint32_t> cages;    ///< N of each eth_N the design enables
+};
 
 /**
  * @brief Class for parsing XML files to extract kernel information.
@@ -50,6 +62,7 @@ class XMLParser {
     Platform platform;                            ///< The platform of the device.
     ShellType shellType;                          ///< The required hardware shell type.
     std::vector<QdmaConnection> qdmaConnections;  ///< Vector of QDMA connections.
+    EthernetInfo ethernet;                        ///< QSFP cages of the service layer.
 
    public:
     /**
@@ -105,6 +118,11 @@ class XMLParser {
      * @return The vector of QDMA connections.
      */
     std::vector<QdmaConnection> getQdmaConnections();
+
+    /**
+     * @brief Gets the Ethernet part of the service layer (no cages when absent).
+     */
+    EthernetInfo getEthernet();
 
     /**
      * @brief Destructor for XMLParser.
