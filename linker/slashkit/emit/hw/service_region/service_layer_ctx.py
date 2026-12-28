@@ -49,9 +49,10 @@ SL_AXILITE_BASE = 0x0203_0000_0000
 SL_ANCHOR_NAME = "sl_window_anchor"
 SL_ANCHOR_OFFSET = SL_AXILITE_BASE + WINDOW_BYTES - ANCHOR_RANGE
 #! Outputs of the anchor's GPIO (data register at its offset):
-#!   bit i      (i < 2)  reset enable of the i-th DCMAC hierarchy in
-#!                       sl_qsfp_blocks order; 1 after reset, 0 then 1 reruns
-#!                       its reset sequence (and resets its registers)
+#!   bit d      (d < 2)  reset enable of DCMAC d (the bit of a DCMAC the
+#!                       design does not have is unused); 1 after reset, 0
+#!                       then 1 reruns its reset sequence (and resets its
+#!                       registers)
 #!   bit 2 + d           [network] dynamic_rate=1 only: rate_100g of DCMAC d;
 #!                       0 after reset (200G)
 SL_RATE_BIT_BASE = 2
@@ -245,10 +246,12 @@ def build_service_axilite_ctx(net) -> Dict[str, Any]:
 
     num_mi = len(mi_targets)
 
-    # Anchor GPIO outputs (SL_RATE_BIT_BASE): the reset enables, at least 2
-    # bits because xlslice takes DIN_WIDTH 2 and up (one DCMAC would not
-    # validate with 1); with dynamic_rate also each DCMAC's rate_100g.
-    reset_bits = max(len(qsfp_blocks), 2)
+    # Anchor GPIO outputs (SL_RATE_BIT_BASE): bit d is the reset enable of
+    # DCMAC d whichever DCMACs the design has, so the host side has one fixed
+    # layout (2 bits also keeps xlslice valid, it takes DIN_WIDTH 2 and up);
+    # with dynamic_rate also each DCMAC's rate_100g.
+    reset_bits = SL_RATE_BIT_BASE
+    reset_bit = {h: d for d, h in _DCMAC_HIER.items() if h in qsfp_blocks}
     rate_bits: list[dict] = []
     if have_xbar and _dynamic_rate(net):
         for hier in qsfp_blocks:
@@ -268,6 +271,7 @@ def build_service_axilite_ctx(net) -> Dict[str, Any]:
         "sl_anchor_width": anchor_width,
         # reset enables 1, rate bits 0 (200G)
         "sl_anchor_default": f"0x{(1 << reset_bits) - 1:08X}",
+        "sl_reset_bit": reset_bit,
         "sl_rate_bits": rate_bits,
 
         # properties

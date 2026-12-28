@@ -213,9 +213,9 @@ In the service shell:
      - ``sl_window_anchor``, for the same reason as the user region's
        anchor above; present whenever the service layer is rebuilt, which is
        whenever networking is enabled. It is an AXI GPIO whose data register
-       (offset 0) drives DCMAC controls: bit *i* (*i* < 2) enables the *i*-th
-       DCMAC the design has (1 after reset; 0 then 1 reruns its reset
-       sequence and resets its registers), and with ``[network]
+       (offset 0) drives DCMAC controls: bit *d* (*d* < 2) enables DCMAC
+       *d* (1 after reset; 0 then 1 reruns its reset sequence and resets its
+       registers; unused if the design has no DCMAC *d*), and with ``[network]
        dynamic_rate=1`` bit 2 + *d* selects 100G on DCMAC *d* (0 after reset:
        200G).
 

@@ -167,11 +167,31 @@ def test_dynamic_rate_bit_per_dcmac():
     assert ctx["sl_anchor_default"] == "0x00000003"
     assert ctx["sl_rate_bits"] == [{"hier": "qsfp_0_n_1", "bit": 2},
                                    {"hier": "qsfp_2_n_3", "bit": 3}]
-    # DCMAC1 alone: its reset enable is bit 0, its rate bit stays 3
+    # DCMAC1 alone: its reset enable stays bit 1, its rate bit stays 3
     ctx = build_service_axilite_ctx(_net(2, 3, dynamic_rate=True))
     assert ctx["sl_rate_bits"] == [{"hier": "qsfp_2_n_3", "bit": 3}]
     ctx = build_service_layer_context(_net(2, 3, dynamic_rate=True))
     assert ctx["dynamic_rate"] == 1
+
+
+def _reset_slice(tcl, hier):
+    cell = f"create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 {hier}_rst_bit"
+    blk = tcl[tcl.index(cell):]
+    blk = blk[:blk.index(f"[get_bd_cells {hier}_rst_bit]")]
+    return blk[blk.index("DIN_FROM"):].split()[1], blk[blk.index("DIN_TO"):].split()[1]
+
+
+def test_reset_bit_is_the_dcmac_index(tmp_path):
+    """Bit d of the anchor GPIO resets DCMAC d whichever DCMACs the design has."""
+    for eth, bits in [((0, 1, 2, 3), {"qsfp_0_n_1": 0, "qsfp_2_n_3": 1}),
+                      ((0,), {"qsfp_0_n_1": 0}),
+                      ((2,), {"qsfp_2_n_3": 1}),
+                      ((2, 3), {"qsfp_2_n_3": 1})]:
+        assert build_service_axilite_ctx(_net(*eth))["sl_reset_bit"] == bits
+        tcl = _render(tmp_path, _net(*eth))
+        for hier, bit in bits.items():
+            assert _reset_slice(tcl, hier) == (f"{{{bit}}}", f"{{{bit}}}")
+            assert f"window-anchor GPIO bit {bit}\n" in tcl
 
 
 def test_dynamic_rate_without_cages_is_off():

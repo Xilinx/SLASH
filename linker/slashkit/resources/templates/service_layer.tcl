@@ -1202,8 +1202,8 @@ set_property APERTURES {{0x208_0000_0000 32G}} [get_bd_intf_ports S_VIRT_03]
   # Created before the MI loop below, which wires it as the last MI target.
   #
   # Its outputs are also the per-QSFP reset enables (see "Tie QSFP block
-  # clocks/resets" below): bit i, 1 after reset, is ANDed into the aresetn of
-  # the i-th QSFP block. Writing 0 then 1 reruns that block's dcmac_reset_ctrl
+  # clocks/resets" below): bit d, 1 after reset, is ANDed into the aresetn of
+  # DCMAC d's QSFP block (qsfp_0_n_1 = 0, qsfp_2_n_3 = 1). Writing 0 then 1 reruns that block's dcmac_reset_ctrl
   # sequence (GT reset, then DCMAC TX/RX) on its own: the power-on sequence
   # resets both ports' GTs at once, before either far end transmits, and the
   # receivers do not train. With [network] dynamic_rate, bit 2 + d is also
@@ -1260,12 +1260,13 @@ set_property APERTURES {{0x208_0000_0000 32G}} [get_bd_intf_ports S_VIRT_03]
   {% for q in sl_qsfp_blocks %}
     connect_bd_net [get_bd_ports network_clk] [get_bd_pins {{ q }}/aclk]
     {% if sl_window_anchor_enabled|default(false) %}
-    # aresetn of {{ q }} = network reset AND window-anchor GPIO bit {{ loop.index0 }}
+    {% set rbit = (sl_reset_bit|default({})).get(q, loop.index0) %}
+    # aresetn of {{ q }} = network reset AND window-anchor GPIO bit {{ rbit }}
     create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 {{ q }}_rst_bit
     set_property -dict [list \
       CONFIG.DIN_WIDTH {{ "{" ~ sl_anchor_width ~ "}" }} \
-      CONFIG.DIN_FROM  {{ "{" ~ loop.index0 ~ "}" }} \
-      CONFIG.DIN_TO    {{ "{" ~ loop.index0 ~ "}" }} \
+      CONFIG.DIN_FROM  {{ "{" ~ rbit ~ "}" }} \
+      CONFIG.DIN_TO    {{ "{" ~ rbit ~ "}" }} \
     ] [get_bd_cells {{ q }}_rst_bit]
     connect_bd_net [get_bd_pins {{ sl_window_anchor_name }}/gpio_io_o] [get_bd_pins {{ q }}_rst_bit/Din]
     create_bd_cell -type ip -vlnv xilinx.com:ip:util_vector_logic:2.0 {{ q }}_rst_and
