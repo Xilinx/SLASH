@@ -189,6 +189,27 @@ void XMLParser::parseXML() {
                 throw std::runtime_error("Unknown shell type");
             }
         } else if (kernelNode->type == XML_ELEMENT_NODE &&
+                   xmlStrcmp(kernelNode->name, BAD_CAST "ServiceLayer") == 0) {
+            for (xmlNode* sl = kernelNode->children; sl; sl = sl->next) {
+                if (sl->type != XML_ELEMENT_NODE ||
+                    xmlStrcmp(sl->name, BAD_CAST "Ethernet") != 0) {
+                    continue;
+                }
+                const bool enabled = getNodeProp(sl, "enabled") == "true";
+                ethernet.dynamicRate = enabled && getNodeProp(sl, "dynamic_rate") == "true";
+                for (xmlNode* e = sl->children; enabled && e; e = e->next) {
+                    if (e->type == XML_ELEMENT_NODE && xmlStrcmp(e->name, BAD_CAST "eth") == 0) {
+                        const std::string idx = getNodeProp(e, "index");
+                        if (idx.empty()) {
+                            throw std::runtime_error("system map: <eth> without index");
+                        }
+                        ethernet.cages.insert(parseU32(idx));
+                    }
+                }
+                ethernet.enabled = !ethernet.cages.empty();
+                if (!ethernet.enabled) ethernet.dynamicRate = false;
+            }
+        } else if (kernelNode->type == XML_ELEMENT_NODE &&
                    xmlStrcmp(kernelNode->name, BAD_CAST "Qdma") == 0) {
             std::string kernelName, qdmaStream, syncTypeStr;
             uint32_t qid;
@@ -222,6 +243,8 @@ Platform XMLParser::getPlatform() { return this->platform; }
 ShellType XMLParser::getShellType() { return this->shellType; }
 
 std::vector<QdmaConnection> XMLParser::getQdmaConnections() { return this->qdmaConnections; }
+
+EthernetInfo XMLParser::getEthernet() { return this->ethernet; }
 
 XMLParser::~XMLParser() {
     if (this->document != nullptr) {

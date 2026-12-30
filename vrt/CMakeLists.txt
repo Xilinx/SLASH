@@ -100,6 +100,7 @@ file(
   ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/parser/*.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/register/*.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/network/*.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/driver/*.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/utils/*.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/graph/*.cpp

@@ -524,6 +524,9 @@ def build_system_map_context(
     service_layer = {
         "eth_enabled": bool(enabled_eth),
         "eth_indices": enabled_eth,
+        # the DCMACs can switch between 200G and 100G at runtime; the register
+        # layout behind it is fixed by the service layer, not listed here
+        "dynamic_rate": bool(enabled_eth) and bool(getattr(network, "dynamic_rate", False)),
         "virt": [{"index": i, "connection": "unused"} for i in range(num_virt)],
     }
 

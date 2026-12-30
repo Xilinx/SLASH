@@ -34,7 +34,10 @@ Example 06 exercises two cages, one per instance, or all four with
 
 Key hardware facts:
 
-- Line rate: 200 Gb/s (200GAUI-4), RS(544) FEC, PAM4 signaling.
+- Line rate: 200 Gb/s (200GAUI-4), RS(544) FEC, PAM4 signaling. With
+  ``[network] dynamic_rate=1`` a DCMAC can also switch to 100 Gb/s
+  (100CAUI-4, NRZ, RS(528) or no FEC) at runtime, both of its ports together
+  (:doc:`/howto/use-dcmac`).
 - GT reference clock: 322.265625 MHz.
 - DCMAC core clock: 782 MHz; AXI4-Stream clock (``nclk_f``): 391 MHz nominal.
 - Four QSFP56 cages and two DCMAC instances per V80.

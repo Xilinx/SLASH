@@ -14,6 +14,7 @@ on Alveo V80 cards.
 
    device
    kernel
+   port
    buffer
    streaming-buffer
    vrtbin

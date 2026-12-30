@@ -158,6 +158,7 @@ def parse_connectivity_file(path: str | Path) -> ConnectivityConfig:
     section: Optional[str] = None
     pending_clock: Dict[str, str] = {}
     enabled_eth: set[int] = set()
+    dynamic_rate = 0
     pre_synth_tcls: list[str] = []
     debug_nets: list[DebugNetSpec] = []
 
@@ -219,6 +220,16 @@ def parse_connectivity_file(path: str | Path) -> ConnectivityConfig:
                 raise ValueError(
                     f"Invalid line in [network] section: '{line}'")
             k, v = [t.strip() for t in line.split("=", 1)]
+            if k.lower() == "dynamic_rate":
+                try:
+                    dynamic_rate = int(v, 0)
+                except ValueError:
+                    dynamic_rate = -1
+                if dynamic_rate not in (0, 1):
+                    raise ValueError(
+                        f"Invalid line in [network] section: '{line}' "
+                        "(dynamic_rate must be 0 or 1)")
+                continue
             m = _RE_ETH_KEY.match(k)
             if not m:
                 # ignore unknown keys in [network] to be lenient
@@ -276,7 +287,8 @@ def parse_connectivity_file(path: str | Path) -> ConnectivityConfig:
     _commit_clock()
 
     # Attach network spec
-    cfg.net = NetworkSpec(enabled_eth=enabled_eth)
+    cfg.net = NetworkSpec(enabled_eth=enabled_eth,
+                          dynamic_rate=bool(dynamic_rate))
     cfg.user_region = UserRegionSpec(pre_synth_tcls=pre_synth_tcls)
     cfg.debug = DebugSpec(nets=debug_nets)
 

@@ -30,6 +30,9 @@ from typing import List
 @dataclass
 class NetworkSpec:
     enabled_eth: set[int]
+    # [network] dynamic_rate=1: the DCMACs switch between 200G and 100G at
+    # runtime (Versal-DCMAC dynamic_rate, one rate per DCMAC).
+    dynamic_rate: bool = False
 
 
 @dataclass

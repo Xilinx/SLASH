@@ -48,6 +48,14 @@ SL_AXILITE_BASE = 0x0203_0000_0000
 #! Window anchor for that RP -- same role as the slash RP's, see anchor_ctx.
 SL_ANCHOR_NAME = "sl_window_anchor"
 SL_ANCHOR_OFFSET = SL_AXILITE_BASE + WINDOW_BYTES - ANCHOR_RANGE
+#! Outputs of the anchor's GPIO (data register at its offset):
+#!   bit d      (d < 2)  reset enable of DCMAC d (the bit of a DCMAC the
+#!                       design does not have is unused); 1 after reset, 0
+#!                       then 1 reruns its reset sequence (and resets its
+#!                       registers)
+#!   bit 2 + d           [network] dynamic_rate=1 only: rate_100g of DCMAC d;
+#!                       0 after reset (200G)
+SL_RATE_BIT_BASE = 2
 
 
 def stage_versal_dcmac(dest: Path) -> Path:
@@ -134,6 +142,10 @@ def _enabled_eth(net) -> Set[int]:
     return enabled
 
 
+def _dynamic_rate(net) -> bool:
+    return bool(getattr(net, "dynamic_rate", False))
+
+
 def eth_ports(net) -> List[EthPort]:
     """The enabled QSFP cages and the DCMAC port behind each, by eth index."""
     enabled = _enabled_eth(net)
@@ -181,6 +193,7 @@ def build_service_layer_context(net) -> dict:
 
     return {
         "needs_dcmac": bool(ports),
+        "dynamic_rate": int(bool(ports) and _dynamic_rate(net)),
         "dc_enable_0": int(bool(dc[0])),
         "dc_enable_1": int(bool(dc[1])),
         "dual_qsfp_0": dual[0],
@@ -233,6 +246,19 @@ def build_service_axilite_ctx(net) -> Dict[str, Any]:
 
     num_mi = len(mi_targets)
 
+    # Anchor GPIO outputs (SL_RATE_BIT_BASE): bit d is the reset enable of
+    # DCMAC d whichever DCMACs the design has, so the host side has one fixed
+    # layout (2 bits also keeps xlslice valid, it takes DIN_WIDTH 2 and up);
+    # with dynamic_rate also each DCMAC's rate_100g.
+    reset_bits = SL_RATE_BIT_BASE
+    reset_bit = {h: d for d, h in _DCMAC_HIER.items() if h in qsfp_blocks}
+    rate_bits: list[dict] = []
+    if have_xbar and _dynamic_rate(net):
+        for hier in qsfp_blocks:
+            dcmac = next(d for d, h in _DCMAC_HIER.items() if h == hier)
+            rate_bits.append({"hier": hier, "bit": SL_RATE_BIT_BASE + dcmac})
+    anchor_width = SL_RATE_BIT_BASE + 2 if rate_bits else reset_bits
+
     return {
         # smartconnect presence
         "sl_have_xbar": have_xbar,
@@ -242,6 +268,11 @@ def build_service_axilite_ctx(net) -> Dict[str, Any]:
         "sl_window_anchor_name": SL_ANCHOR_NAME,
         "sl_window_anchor_offset": f"0x{SL_ANCHOR_OFFSET:012X}",
         "sl_window_anchor_range": f"0x{ANCHOR_RANGE:08X}",
+        "sl_anchor_width": anchor_width,
+        # reset enables 1, rate bits 0 (200G)
+        "sl_anchor_default": f"0x{(1 << reset_bits) - 1:08X}",
+        "sl_reset_bit": reset_bit,
+        "sl_rate_bits": rate_bits,
 
         # properties
         # aclk: service_clk; aclk1: freerunning_clk, the DCMAC AXI4-Lite clock

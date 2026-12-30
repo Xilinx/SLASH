@@ -125,6 +125,59 @@ Enabling ``eth_1`` or ``eth_3`` runs that DCMAC with both of its ports
 ``eth_2``. Build target ``dcmac4_hw``, and run the host program with ``4`` as
 its third argument.
 
+200G and 100G at Runtime
+------------------------
+
+With ``dynamic_rate=1`` in ``[network]``, each DCMAC can run its ports at
+200GAUI-4 (RS(544) FEC, PAM4) or 100CAUI-4 (100GBASE-SR4 / CR4, NRZ) and switch
+between them at runtime:
+
+.. code-block:: ini
+
+   [network]
+   eth_0=1
+   eth_1=1
+   eth_2=1
+   eth_3=1
+   dynamic_rate=1
+
+``config_4port_dyn.cfg`` is ``config_4port.cfg`` with this line; build target
+``dcmac4dyn_hw``. The kernel side does not change: the AXI4-Stream width and
+clock stay the same, and at 100G a port accepts a beat every other cycle.
+
+The rate is per DCMAC, not per cage: the DCMAC IP maps the transceiver lanes
+only when all of its ports are PAM4 or all NRZ, so ``eth_0`` and ``eth_1`` always
+run at the same rate, and so do ``eth_2`` and ``eth_3``. Every DCMAC starts at
+200G after the image is loaded. ``vrt::Port::status().speed`` shows the rate a
+DCMAC runs at.
+
+Switch from the host program with ``vrt::Device::setSpeed()``
+(:doc:`/reference/vrt-api/port`):
+
+.. code-block:: cpp
+
+   vrt::Device device(bdf, "dcmac4dyn_hw.vbin");
+   bool up = device.setSpeed(vrt::LinkSpeed::G100);   // every DCMAC, then wait
+   for (vrt::Port& port : device.getPorts()) {
+       std::cout << "eth_" << port.index() << (port.status().up ? " up" : " down") << "\n";
+   }
+
+It writes the port registers in the order the DCMAC needs (the sequence is in
+the `Versal-DCMAC README <https://github.com/fpgasystems/Versal-DCMAC>`_,
+"Runtime rate"), switches the transceivers through the service layer's control
+GPIO and waits for the links. It switches every DCMAC before it waits, because a
+cable may join cages of different DCMACs (``eth_1`` to ``eth_3``) that cannot
+link until both run the new rate, and it waits only for the ports that had a
+link. At 200G the reset controller brings up a port that stays down by itself;
+at 100G it does not, so ``setSpeed()`` reruns the DCMAC's reset sequence for a
+port still down after the wait. ``vrt::Fec::None`` runs 100G without FEC; the
+default, RS(528), is what 100GBASE-SR4 / CR4 partners use.
+``vrt::Port::setSpeed()`` switches one DCMAC (both its cages,
+``sharesSpeedWith()``) and does not wait.
+
+Example 06 switches before it sends when given ``100`` or ``200`` as its fourth
+argument (see `Build and Run`_).
+
 The Kernels
 ===========
 
@@ -197,6 +250,7 @@ vbin:
 
    ./06_dcmac <BDF> dcmac_hw.vbin
    ./06_dcmac <BDF> dcmac4_hw.vbin 4      # all four cages
+   ./06_dcmac <BDF> dcmac4dyn_hw.vbin 4 100   # dynamic_rate: switch to 100G first
 
 Replace ``<BDF>`` with your board's address from ``v80-smi list``.
 
@@ -210,10 +264,10 @@ Replace ``<BDF>`` with your board's address from ``v80-smi list``.
 Verifying the Link
 ==================
 
-Traffic only flows once both DCMAC links are up. The C++ example is intentionally
-minimal: it sends frames and relies on the consumers' ``rx_flits`` counters. For
-link-up status, per-port statistics, and IP/UDP bring-up, use the lower-level
-Python driver shipped with the linker resources:
+Traffic only flows once both DCMAC links are up. Example 06 prints each port's
+link status before it sends and its statistics afterwards (``vrt::Port``). For
+IP/UDP bring-up, use the lower-level Python driver shipped with the linker
+resources:
 
 .. code-block:: text
 
@@ -238,7 +292,7 @@ out. Run the ``git submodule update`` command from the prerequisites.
 **Link never comes up** — check that the cable runs between the cages the
 configuration enables: cages 0 and 2 for ``config.cfg``, cages 0–2 and 1–3 for
 ``config_4port.cfg``. Confirm the far end is configured for 200GAUI-4 with
-RS(544) FEC.
+RS(544) FEC, or, with ``dynamic_rate``, for the rate the DCMAC runs at.
 
 **Statistics read back as zero** — confirm the DCMAC control window is reachable
 over the BAR: DCMAC0 (``eth_0``, ``eth_1``) at ``0x0203_0200_0000`` and DCMAC1

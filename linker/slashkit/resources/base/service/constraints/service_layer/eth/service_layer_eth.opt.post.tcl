@@ -120,6 +120,21 @@ if {[llength $rst_pins] != 2 * $n_dcmac} {
 set_false_path -to $rst_pins
 puts "service_layer_eth.opt.post: set_false_path to [llength $rst_pins] DCMAC core reset pins"
 
+# [network] dynamic_rate (DCMAC in Dynamic Configuration): the DCMAC IP brings
+# config_switch into each serdes clock through its own synchroniser and uses the
+# last stage as the select of the TX/RX lane mux (640 GT data bits at 664 MHz).
+# Both the crossing and the select are static outside a rate change, which
+# happens with the ports held in reset. As AMD's dynamic example design
+# (dcmac_dyn_example_top.xdc); without it a four-port V80 build failed timing at
+# -9.0 ns (sys clock -> s_out_d2_cdc_to) and -1.4 ns (s_out_d4 replicated 84 times).
+set cs_ff [get_cells -quiet -hierarchical -filter \
+    {NAME =~ top_i/service_layer/*/dcmac_wrapper/dcmac_*/inst/*config_switch_*_cdc_sync/s_out_d* && IS_SEQUENTIAL}]
+if {[llength $cs_ff]} {
+    set_false_path -to [get_pins -of_objects [filter $cs_ff {NAME =~ *_cdc_to*}] -filter {REF_PIN_NAME == D}]
+    set_false_path -from [get_pins -of_objects $cs_ff -filter {REF_PIN_NAME == C}]
+    puts "service_layer_eth.opt.post: false paths into and from [llength $cs_ff] config_switch synchroniser flops"
+}
+
 # Both DCMACs are in SLR1, their clock wizards (the only MMCMs of the service
 # pblock) in SLR0. Left alone, the placer can pull a DCMAC's AXIS fabric into
 # SLR0 next to the MMCMs: the 1024-bit RX path then crosses SLR0/SLR1 through
@@ -188,11 +203,16 @@ foreach {q dc is_dual} $service_layer_eth_dcmacs {
     if {[llength $cells] != [llength $names]} {
         error "service_layer_eth.opt.post: $q: expected [llength $names] DCMAC fabric cells, found: $cells"
     }
+    # dynamic_rate: the RX segment masks between the DCMAC and seg_to_axis
+    set masks [get_cells -quiet $h/dcmac_wrapper/rx_seg_mask_*]
     set parent [get_pblocks pblock_service_layer]
     set p [create_pblock pblock_eth_dcmac$dc]
     set_property PARENT $parent $p
     set_property IS_SOFT FALSE $p
     resize_pblock $p -add [service_layer_eth_sites_in_pblock $service_layer_eth_crs($dc) $parent]
     add_cells_to_pblock $p $cells
+    if {[llength $masks]} {
+        add_cells_to_pblock $p $masks
+    }
     puts "service_layer_eth.opt.post: pblock_eth_dcmac$dc [get_property GRID_RANGES $p]"
 }
