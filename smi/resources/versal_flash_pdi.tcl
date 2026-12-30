@@ -33,6 +33,14 @@
 #   3. Restores the normal pin-strapped boot mode without resetting again. The
 #      board keeps running from the JTAG-loaded image, while the next reset
 #      boots from flash instead of waiting for another JTAG-supplied image.
+#   4. Hands the PMC's Slave Boot Interface (SBI) back to PCIe. "device
+#      program" leaves SBI_CTRL (0xF1220004) at 0x4: SBI disabled, JTAG
+#      interface. VRTD loads partial PDIs over QDMA into the SBI keyhole, and in
+#      that state its writes never drain and the board's PCIe hangs. A flash
+#      boot leaves 0x29 (enabled, AXI slave interface, SLVERR on), the value
+#      the PLM's XLoader_SbiInit() writes for PCIe; this step writes the same
+#      bits. A failure here is reported but does not reset the board, which is
+#      already running the new image.
 #
 # PDI_PATH must point to a JTAG-bootable boot PDI (boot header at offset 0),
 # not a flash image. In particular the SLASH static-shell PDI
@@ -250,8 +258,34 @@ if {$flash_error} {
     rst
 }
 
+# 4. Hand the SBI back to PCIe so VRTD can load partial PDIs (see the header).
+set sbi_ctrl_addr 0xF1220004
+set sbi_ctrl_enable 0x1
+set sbi_ctrl_interface_mask 0x1C
+set sbi_ctrl_interface_axi_slave 0x8
+set sbi_ctrl_apb_err_res 0x20
+set sbi_error 0
+if {!$flash_error} {
+    set sbi_error [catch {
+        select_target_id $versal_target_id
+        set sbi_ctrl [mrd -force -value $sbi_ctrl_addr]
+        set sbi_ctrl_new [expr {($sbi_ctrl & ~$sbi_ctrl_interface_mask) |
+                                $sbi_ctrl_interface_axi_slave | $sbi_ctrl_enable |
+                                $sbi_ctrl_apb_err_res}]
+        mwr -force $sbi_ctrl_addr $sbi_ctrl_new
+        set sbi_ctrl_read [mrd -force -value $sbi_ctrl_addr]
+        if {$sbi_ctrl_read != $sbi_ctrl_new} {
+            error [format "SBI_CTRL reads 0x%X after writing 0x%X" $sbi_ctrl_read $sbi_ctrl_new]
+        }
+        puts [format "versal_flash_pdi: SBI_CTRL 0x%X -> 0x%X (PCIe)" $sbi_ctrl $sbi_ctrl_read]
+    } sbi_error_message]
+}
+
 disconnect
 
 if {$flash_error} {
     error "versal_flash_pdi: programming failed; boot mode override was restored: $flash_error_message"
+}
+if {$sbi_error} {
+    error "versal_flash_pdi: the PDI is loaded, but the SBI could not be handed back to PCIe, so VRTD cannot load partial PDIs until SBI_CTRL (0xF1220004) is set to 0x29 or the board boots from flash: $sbi_error_message"
 }

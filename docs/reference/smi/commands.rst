@@ -304,6 +304,15 @@ script polls for the selected target for up to 5 s, because ``hw_server`` briefl
 reports no targets to a client that connects right after the previous one
 disconnected.
 
+After ``device program`` the Tcl script hands the PMC's Slave Boot Interface
+(SBI) back to PCIe: it sets ``SBI_CTRL`` (``0xF1220004``) to ``0x29`` (enabled,
+AXI slave interface), the value a flash boot leaves. A JTAG load leaves the SBI
+disabled on its JTAG interface (``0x4``), and VRTD's partial-PDI writes into the
+SBI keyhole then hang the board's PCIe. If the register can't be set, the
+command fails after the link is re-enabled. The shell is loaded in that case,
+but don't program designs through VRTD until ``SBI_CTRL`` reads ``0x29`` or the
+board boots from flash.
+
 The link is kept disabled across ``xsdb`` because the Tcl script resets the
 Versal PMC, which drops the PCIe link from the device side. Some root ports
 never retrain after such a device-initiated Surprise Down and need a host
