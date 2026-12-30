@@ -215,6 +215,13 @@ Down and need a host reboot. A full compute/service shell switch over JTAG takes
 about 25 s on such a host. `--no-remove-device` skips both steps and is only safe
 where a device-side link drop is known to be harmless.
 
+After `device program`, the Tcl script sets the PMC's `SBI_CTRL` (`0xF1220004`)
+to `0x29` (SBI enabled, AXI slave interface), the value a flash boot leaves. A
+JTAG load leaves it at `0x4` (disabled, JTAG interface), where VRTD's partial-PDI
+writes hang the board's PCIe. If the register can't be set, the command fails;
+the shell is loaded, but don't program designs through VRTD until `SBI_CTRL`
+reads `0x29` or the board boots from flash.
+
 Flash mode programs the selected boot partition, or both the service and compute
 partitions when `--shell-type all` is used. `all` is valid only with `--flash`
 without `--pdi`, because a single override PDI cannot represent both shells.
