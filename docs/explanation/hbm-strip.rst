@@ -180,6 +180,8 @@ clock:
    until the user region's own NoC ports report drained (see `The user region's own NoC ports`_);
 #. set FIFO_RST;
 #. load the partial image, or retune the clock;
+#. after a clock change, pulse RGN_RST (register set 1): BLOCK does not hold back W, so FIFO_RST may
+   have dropped write data of a running kernel. Kernels start over;
 #. clear FIFO_RST, then FORCE and BLOCK.
 
 The strip is released only when the load succeeded and the NMUs drained. After a failed or
@@ -226,10 +228,10 @@ Region reset and stall detection
 
 RGN_RST holds the user region in reset (it drives the region's reset block,
 ``proc_sys_reset_0``). ``vrtd`` resets a region on request (``VRTD_REQ_REGION_OP``, RESET;
-``vrt::Device::resetRegion()``): quiesce as above, RGN_RST for 1 ms, release (not after a
-design write that did not complete: the strip then stays forced). Kernels start over;
-the loaded design stays loaded. This recovers a region whose kernels hung with transactions in
-flight without loading it again.
+``vrt::Device::resetRegion()``) and after a clock change: quiesce as above, RGN_RST for 1 ms,
+release (not after a design write that did not complete: the strip then stays forced). Kernels
+start over; the loaded design stays loaded. This recovers a region whose kernels hung with
+transactions in flight without loading it again.
 
 A port is *stalled* when its NMU holds transactions and none of AW, AR, B or R has moved for
 2^25 HBM clock cycles (about 75 ms), typically behind a kernel that stopped taking its

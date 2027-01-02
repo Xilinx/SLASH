@@ -227,6 +227,42 @@ TEST(HbmStripTest, RegionResetOfAnUntrustedRegionLeavesTheStripForced) {
     EXPECT_EQ(bar.ctrl(), kQuiesced);  // region reset done, strip still forced
 }
 
+TEST(HbmStripTest, AClockChangeResetsTheRegionBeforeTheRelease) {
+    // FIFO_RST may have dropped W beats of a running kernel, so the kernels must start over. CTRL
+    // ends at 0 with and without the reset; the two waits of RGN_RST show that it was done.
+    FakeBar bar(HBM_STRIP_ID, kAllDrained | HBM_STRIP_STATUS_REGION_DRAINED, kLen, kConfigSet1);
+    ASSERT_EQ(hbm_strip_quiesce(bar.get(), 5), 0);
+    auto t0 = std::chrono::steady_clock::now();
+    EXPECT_EQ(hbm_strip_release_after_clock_change(bar.get(), 5, false), 0);
+    auto us = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - t0).count();
+    EXPECT_GE(us, 2 * static_cast<long long>(HBM_STRIP_REGION_RESET_US));
+    EXPECT_EQ(bar.ctrl(), 0u);
+}
+
+TEST(HbmStripTest, AClockChangeReleasesAStripThatCannotResetTheRegion) {
+    FakeBar bar(HBM_STRIP_ID, kAllDrained);  // register set 0
+    ASSERT_EQ(hbm_strip_quiesce(bar.get(), 5), 0);
+    EXPECT_EQ(hbm_strip_release_after_clock_change(bar.get(), 5, false), 0);
+    EXPECT_EQ(bar.ctrl(), 0u);
+
+    FakeBar none(0x12345678u, 0);
+    EXPECT_EQ(hbm_strip_release_after_clock_change(none.get(), 5, false), 0);
+    EXPECT_EQ(none.ctrl(), 0u);
+}
+
+TEST(HbmStripTest, AClockChangeLeavesAnUntrustedRegionForced) {
+    FakeBar set1(HBM_STRIP_ID, kAllDrained | HBM_STRIP_STATUS_REGION_DRAINED, kLen, kConfigSet1);
+    ASSERT_EQ(hbm_strip_quiesce(set1.get(), 5), 0);
+    EXPECT_EQ(hbm_strip_release_after_clock_change(set1.get(), 5, true), 0);
+    EXPECT_EQ(set1.ctrl(), kQuiesced);
+
+    FakeBar set0(HBM_STRIP_ID, kAllDrained);
+    ASSERT_EQ(hbm_strip_quiesce(set0.get(), 5), 0);
+    EXPECT_EQ(hbm_strip_release_after_clock_change(set0.get(), 5, true), 0);
+    EXPECT_EQ(set0.ctrl(), kQuiesced);
+}
+
 TEST(HbmStripTest, StatusReportsStalledPortsFromRegisterSet1) {
     FakeBar bar(HBM_STRIP_ID, HBM_STRIP_STATUS_STALLED, kLen, kConfigSet1);
     bar.set(HBM_STRIP_REG_STALLED_LO, 0x00000005u);

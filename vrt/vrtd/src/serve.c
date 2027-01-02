@@ -3531,6 +3531,7 @@ static bool clock_op_strip_quiesce(struct device *d)
 
 static void clock_op_strip_release(struct device *d, bool quiesced)
 {
+    int set_errno = errno;  /* the caller reports the result of the clock change after this */
     /* A region a design write did not complete stays off the NMUs; only a successful write
      * reconnects it. */
     if (!quiesced) {
@@ -3540,9 +3541,11 @@ static void clock_op_strip_release(struct device *d, bool quiesced)
         LOG(LOG_NOTICE, "clock_op: the user region is from a design write that did not "
             "complete; the HBM strip stays forced");
     }
-    if (hbm_strip_release_if_trusted(d->clock_driver->bar, d->hbm_region_untrusted) != 0) {
+    if (hbm_strip_release_after_clock_change(d->clock_driver->bar, HBM_STRIP_DRAIN_TIMEOUT_MS,
+                                             d->hbm_region_untrusted) != 0) {
         LOG(LOG_ERR, "clock_op: failed to release the HBM strip: %m");
     }
+    errno = set_errno;
 }
 
 /**

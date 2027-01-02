@@ -632,3 +632,5 @@ Rules:
 - ``--set`` value is in Hz and must be greater than zero.
 - ``--hex`` is valid only with ``--get``.
 - ``--set`` prints requested and achieved frequencies.
+- ``--set`` resets the user region, so kernels start over (``--region service``: only on a shell
+  with the HBM strip).

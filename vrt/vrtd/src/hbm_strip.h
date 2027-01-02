@@ -152,4 +152,18 @@ int hbm_strip_release(const struct slash_bar_file *bar);
  */
 int hbm_strip_release_if_trusted(const struct slash_bar_file *bar, bool region_untrusted);
 
+/**
+ * @brief Release the strip after a clock change: reset the user region, then release the strip,
+ *        unless the region is untrusted.
+ *
+ * BLOCK holds back AW but not W, so a running kernel may have W beats in the strip whose AW is
+ * still outside, and FIFO_RST drops them. Without the reset every later write of that kernel goes
+ * to the address of an earlier one. A strip without RGN_RST (register set 0) is only released.
+ *
+ * @return 0 when released, left forced on purpose, or without a strip; -1 as
+ *         hbm_strip_region_reset().
+ */
+int hbm_strip_release_after_clock_change(const struct slash_bar_file *bar, unsigned int timeout_ms,
+                                         bool region_untrusted);
+
 #endif /* VRTD_HBM_STRIP_H */
