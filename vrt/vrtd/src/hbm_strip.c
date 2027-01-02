@@ -226,3 +226,15 @@ int hbm_strip_region_reset(const struct slash_bar_file *bar, unsigned int timeou
     }
     return release ? hbm_strip_release(bar) : 0;
 }
+
+int hbm_strip_release_after_clock_change(const struct slash_bar_file *bar, unsigned int timeout_ms,
+                                         bool region_untrusted)
+{
+    if (hbm_strip_region_reset(bar, timeout_ms, !region_untrusted) == 0) {
+        return 0;
+    }
+    if (errno == ENODEV || errno == ENOTSUP) {
+        return hbm_strip_release_if_trusted(bar, region_untrusted);
+    }
+    return -1;
+}
